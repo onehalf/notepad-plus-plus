@@ -2133,10 +2133,13 @@ bool FileManager::copyFileContentToScintilla(ScintillaEditView* ingestView, FILE
 				}
 				else // if (uniMode == uni8Bit)
 				{
-					// Windows converts from the code page the system had before UTF-8, but here the system's code page has always been UTF-8.
-					// So the text opens as UTF-8, with its bytes as they are, and saves back unchanged.
-					fileFormat._encoding = SC_CP_UTF8;
-					ingestView->execute(SCI_APPENDTEXT, lenFile, reinterpret_cast<LPARAM>(data));
+					// Not valid UTF-8, and no other encoding was detected. Windows converts from the code page the system had before UTF-8.
+					// Here there was none, so take Windows-1252: opened as UTF-8, the invalid bytes would be lost in a conversion.
+					// Its undefined bytes are kept too (see WindowsSingleByteCodec), so the file saves back unchanged.
+					fileFormat._encoding = 1252;
+					int newDataLen = 0;
+					const char* newData = WcharMbcsConvertor::getInstance().encode(fileFormat._encoding, SC_CP_UTF8, data, static_cast<int32_t>(lenFile), &newDataLen, &incompleteMultibyteChar);
+					ingestView->execute(SCI_APPENDTEXT, newDataLen, reinterpret_cast<LPARAM>(newData));
 
 					if (format == EolType::unknown)
 						format = getEOLFormatForm(data, lenFile, EolType::unknown);

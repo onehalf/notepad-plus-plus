@@ -3543,8 +3543,9 @@ private slots:
 			{"shiftjis.txt", shiftJis, uniUTF8_NoBOM, 932, "日本語のテキストです。これはテストです。\r\n"},
 			// Detection takes this Windows-1251 text for Mac Cyrillic, as on Windows, and reads it as Windows does
 			{"cp1251.txt", cp1251, uniUTF8_NoBOM, 10007, "ѕривет, мир! —ъешь же ещЄ этих м¤гких французских булок\r\n"},
-			// The original opens this as ANSI. The system's code page is UTF-8 here, so it opens as UTF-8 with its bytes as they are
-			{"cp1252.txt", cp1252, uniUTF8_NoBOM, -1, cp1252},
+			// The original opens this as ANSI. The system's code page is UTF-8 here, so what is not valid UTF-8 opens as Windows-1252
+			{"cp1252.txt", cp1252, uniUTF8_NoBOM, 1252, "café naïve € déjà vu, garçon, naïveté\r\nsecond line\r\n"},
+			{"undefined1252.txt", "\x81\x8D\xFF\n", uniUTF8_NoBOM, 1252, "\xC2\x81\xC2\x8D\xC3\xBF\n"},
 		};
 
 		const auto currentBuffer = [this]()
@@ -3612,6 +3613,14 @@ private slots:
 		const QString backToUtf8 = _files.filePath(QStringLiteral("converted-back.txt"));
 		saveAs(backToUtf8);
 		QCOMPARE(readFile(backToUtf8), utf8);
+		command(IDM_FILE_CLOSE);
+
+		// Undetected text that is not UTF-8 keeps its accented letters
+		open(_files.filePath(QStringLiteral("encoding-cp1252.txt")));
+		command(IDM_FORMAT_CONV2_AS_UTF_8);
+		const QString ansiToUtf8 = _files.filePath(QStringLiteral("converted-cp1252.txt"));
+		saveAs(ansiToUtf8);
+		QCOMPARE(readFile(ansiToUtf8), QByteArray("café naïve € déjà vu, garçon, naïveté\r\nsecond line\r\n"));
 		command(IDM_FILE_CLOSE);
 	}
 
