@@ -985,6 +985,21 @@ private slots:
 		clickIn(dialog, IDOK);
 		QVERIFY(!dialog->isVisible());
 		QCOMPARE(::SendMessage(currentEditor(), SCI_LINEFROMPOSITION, ::SendMessage(currentEditor(), SCI_GETCURRENTPOS)), LRESULT(2));
+
+		// Only digits can be typed, so Enter after letters goes nowhere
+		command(IDM_SEARCH_GOTOLINE);
+		auto* edit = qobject_cast<QLineEdit*>(nppFindControl(dialog, ID_GOLINE_EDIT));
+		QTest::keyClicks(edit, QStringLiteral("abc"));
+		QCOMPARE(edit->text(), QString());
+		QTest::keyClick(edit, Qt::Key_Return);
+		QCOMPARE(::SendMessage(currentEditor(), SCI_LINEFROMPOSITION, ::SendMessage(currentEditor(), SCI_GETCURRENTPOS)), LRESULT(2));
+		if (!dialog->isVisible())
+			command(IDM_SEARCH_GOTOLINE);
+		QTest::keyClicks(edit, QStringLiteral("-2x"));
+		QCOMPARE(edit->text(), QStringLiteral("2"));
+		QTest::keyClick(edit, Qt::Key_Return);
+		QCOMPARE(::SendMessage(currentEditor(), SCI_LINEFROMPOSITION, ::SendMessage(currentEditor(), SCI_GETCURRENTPOS)), LRESULT(1));
+		dialog->hide();
 	}
 
 	void findCharactersInRange()
@@ -997,6 +1012,16 @@ private slots:
 		QVERIFY(dialog);
 		clickIn(dialog, ID_FINDCHAR_NEXT); // non ASCII is the default choice
 		QCOMPARE(::SendMessage(currentEditor(), SCI_GETSELECTIONSTART), LRESULT(9));
+
+		// The range takes digits only
+		clickIn(dialog, IDC_MYRANGE_RADIO);
+		for (int id : { IDC_RANGESTART_EDIT, IDC_RANGEEND_EDIT })
+		{
+			auto* edit = qobject_cast<QLineEdit*>(nppFindControl(dialog, id));
+			edit->clear();
+			QTest::keyClicks(edit, QStringLiteral("a1-2"));
+			QCOMPARE(edit->text(), QStringLiteral("12"));
+		}
 		dialog->hide();
 	}
 

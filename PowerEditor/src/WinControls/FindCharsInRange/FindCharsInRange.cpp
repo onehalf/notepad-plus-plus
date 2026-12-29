@@ -20,6 +20,7 @@
 #include <QAbstractButton>
 #include <QDialog>
 #include <QLineEdit>
+#include <QRegularExpressionValidator>
 
 #include "Parameters.h"
 #include "findCharsInRange_rc.h"
@@ -36,6 +37,9 @@ void FindCharsInRangeDlg::doDialog(bool isRTL)
 
 		ui.rangestartEdit->setMaxLength(3);
 		ui.rangeendEdit->setMaxLength(3);
+		// Digits only (ES_NUMBER)
+		for (QLineEdit* edit : { ui.rangestartEdit, ui.rangeendEdit })
+			edit->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[0-9]*")), edit));
 		ui.nonascciRadio->setChecked(true);
 		ui.findcharDirdown->setChecked(true);
 		ui.rangestartEdit->setText(QStringLiteral("0"));

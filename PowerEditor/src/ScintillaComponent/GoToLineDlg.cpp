@@ -20,6 +20,7 @@
 #include <QAbstractButton>
 #include <QDialog>
 #include <QLineEdit>
+#include <QRegularExpressionValidator>
 
 #include "Parameters.h"
 #include "ui_GolineDlg.h"
@@ -32,6 +33,8 @@ void GoToLineDlg::doDialog(bool isRTL)
 		Ui::GolineDlg ui;
 		ui.setupUi(dialog);
 
+		// Digits only (ES_NUMBER). No QIntValidator: offsets can exceed an int, and it would hold back Enter in an empty field
+		ui.golineEdit->setValidator(new QRegularExpressionValidator(QRegularExpression(QStringLiteral("[0-9]*")), ui.golineEdit));
 		ui.radioGotoline->setChecked(true);
 		goToCenter();
 
@@ -103,6 +106,8 @@ void GoToLineDlg::onGo()
 	notification.nmhdr.idFrom = 0;
 	::SendMessage(_hParent, WM_NOTIFY, LINKTRIGGERED, reinterpret_cast<LPARAM>(&notification));
 
+	// With nothing to go to, the dialog stays open and the keyboard goes to the document. setFocus() alone doesn't leave a window
+	(*_ppEditView)->getHSelf()->window()->activateWindow();
 	(*_ppEditView)->grabFocus();
 }
 
