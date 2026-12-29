@@ -37,6 +37,9 @@ public:
 	bool setOwnerDrawText(const wchar_t* str);
 	void adjustParts(int) {} // the status bar lays out its parts
 
+	int partAt(const QPoint& point) const; // -1 beside the parts
+	void notify(UINT notifyCode, int whichPart);
+
 private:
 	std::vector<QLabel*> _parts;
 

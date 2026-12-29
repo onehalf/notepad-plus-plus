@@ -1307,6 +1307,71 @@ private slots:
 		QVERIFY2(!QApplication::clipboard()->text().contains(QStringLiteral("needle one")), qPrintable(QApplication::clipboard()->text()));
 	}
 
+	// The mouse on the parts of the status bar, whose handlers wait for the notifications of the original control
+	void statusBarClicks()
+	{
+		openWithContent(QStringLiteral("statusBar.txt"), "one\ntwo\n");
+		auto* bar = mainWindow()->findChild<QStatusBar*>(QString(), Qt::FindDirectChildrenOnly);
+		QVERIFY(bar);
+		QList<QLabel*> parts = bar->findChildren<QLabel*>();
+		QCOMPARE(parts.size(), 6);
+		std::sort(parts.begin(), parts.end(), [](const QLabel* a, const QLabel* b) { return a->x() < b->x(); });
+		QLabel* typingMode = parts[5];
+		const auto isOvertype = [this]() { return ::SendMessage(currentEditor(), SCI_GETOVERTYPE, 0, 0) != 0; };
+
+		QVERIFY(!isOvertype());
+		QTest::mouseClick(typingMode, Qt::LeftButton);
+		QVERIFY(isOvertype());
+		QCOMPARE(typingMode->text(), QStringLiteral("OVR"));
+		QTest::mouseClick(typingMode, Qt::RightButton);
+		QTest::mouseClick(typingMode, Qt::MiddleButton);
+		QVERIFY(isOvertype());
+		// Released on another part
+		QTest::mousePress(typingMode, Qt::LeftButton);
+		QTest::mouseRelease(typingMode, Qt::LeftButton, Qt::NoModifier, QPoint(-20, 5));
+		QVERIFY(isOvertype());
+		QTest::mouseClick(typingMode, Qt::LeftButton);
+		QVERIFY(!isOvertype());
+		QCOMPARE(typingMode->text(), QStringLiteral("INS"));
+
+		// The first texts of the menu that a click brings up
+		const auto menuOf = [this](QWidget* part, Qt::MouseButton button, bool isDouble)
+		{
+			QStringList texts;
+			// Repeated, as a double click handles events between its two clicks
+			QTimer timer;
+			QObject::connect(&timer, &QTimer::timeout, mainWindow(), [&texts]()
+			{
+				auto* menu = qobject_cast<QMenu*>(QApplication::activePopupWidget());
+				if (!menu)
+					return;
+				const QList<QAction*> actions = menu->actions();
+				for (const QAction* action : actions)
+					texts << action->text().remove(u'&');
+				menu->close();
+			});
+			timer.start(5);
+			if (isDouble)
+			{
+				QTest::mouseClick(part, button);
+				QTest::mouseDClick(part, button);
+				QTest::mouseRelease(part, button); // which mouseDClick leaves out
+			}
+			else
+				QTest::mouseClick(part, button);
+			QCoreApplication::processEvents();
+			return texts;
+		};
+		const QList<std::pair<int, QString>> menus{{0, QStringLiteral("None (Normal Text)")}, {3, QStringLiteral("Unix (LF)")}, {4, QStringLiteral("UTF-8")}};
+		for (const auto& [part, item] : menus)
+		{
+			QVERIFY2(menuOf(parts[part], Qt::RightButton, false).contains(item), qPrintable(item));
+			QVERIFY2(menuOf(parts[part], Qt::LeftButton, true).contains(item), qPrintable(item));
+			QVERIFY2(menuOf(parts[part], Qt::LeftButton, false).isEmpty(), qPrintable(item));
+		}
+		QVERIFY(menuOf(parts[1], Qt::RightButton, false).isEmpty());
+	}
+
 	// Texts within the lines that are not in the document, which the port adds to Scintilla for language servers
 	void inlineHints()
 	{
