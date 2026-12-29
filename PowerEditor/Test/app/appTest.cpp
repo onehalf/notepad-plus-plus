@@ -4260,6 +4260,32 @@ QT_WARNING_POP
 	}
 
 	// Through the menu's own actions, as a click does, and not by sending the command
+	// Its first item starts as a disabled placeholder
+	void windowMenuListsDocuments()
+	{
+		openWithContent(QStringLiteral("winmenu1.txt"), "text\n");
+		openWithContent(QStringLiteral("winmenu2.txt"), "text\n");
+		HMENU mainMenu = reinterpret_cast<HMENU>(send(NPPM_INTERNAL_GETMENU));
+		QAction* first = nppFindMenuAction(mainMenu, IDM_WINDOW_MRU_FIRST);
+		QVERIFY(first);
+		const QList<QObject*> owners = first->associatedObjects();
+		QMenu* menu = nullptr;
+		for (QObject* owner : owners)
+		{
+			if (!menu)
+				menu = qobject_cast<QMenu*>(owner);
+		}
+		QVERIFY(menu);
+		emit menu->aboutToShow();
+		QVERIFY(first->text().startsWith(QStringLiteral("&1: ")) || first->text().startsWith(QStringLiteral("1: ")));
+		QVERIFY(first->isEnabled());
+		QVERIFY(nppFindMenuAction(mainMenu, IDM_WINDOW_MRU_FIRST + 1)->isEnabled());
+		first->trigger();
+		QCoreApplication::processEvents();
+		QCOMPARE(send(NPPM_GETCURRENTDOCINDEX), LRESULT{0});
+		send(WM_COMMAND, IDM_FILE_CLOSE);
+	}
+
 	void menuCheckMarks()
 	{
 		HMENU mainMenu = reinterpret_cast<HMENU>(send(NPPM_INTERNAL_GETMENU));

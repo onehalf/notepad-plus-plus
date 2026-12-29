@@ -1045,6 +1045,7 @@ void WindowsMenu::initPopupMenu(HMENU hMenu, DocTabView* pTab)
 			{
 				nppSetMenuCommandText(hMenu, id, strBuffer);
 			}
+			nppEnableMenuCommand(hMenu, id, true); // the first item starts as a disabled placeholder
 			nppCheckMenuCommand(hMenu, id, static_cast<int>(pos) == curDoc);
 		}
 		for (; id <= limitId; ++id)
