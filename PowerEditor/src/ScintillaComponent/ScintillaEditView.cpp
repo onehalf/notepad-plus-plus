@@ -744,13 +744,29 @@ bool ScintillaEditView::handleWheel(const QWheelEvent* event)
 
 bool ScintillaEditView::handleRightButtonPress(const QMouseEvent* event) const
 {
-	if (event->button() != Qt::RightButton || !NppParameters::getInstance().getSVP()._rightClickKeepsSelection)
+	if (event->button() != Qt::RightButton)
 		return false;
+
+	_hSelf->setFocus(Qt::MouseFocusReason);
 
 	// if right-click in the editing area (not the margins!), don't let this go to Scintilla because
 	// it will move the caret to the right-clicked location, cancelling any selection made by the user
 	const auto marginX = static_cast<int>(execute(SCI_POINTXFROMPOSITION, 0, 0) + execute(SCI_GETXOFFSET));
-	return event->position().x() >= marginX;
+	const QPoint point = event->position().toPoint();
+	if (NppParameters::getInstance().getSVP()._rightClickKeepsSelection && point.x() >= marginX)
+		return true;
+
+	// Scintilla moves the caret to a right click outside of the selection only on Windows. It has to happen before
+	// Scintilla sees the click, as SCN_MARGINRIGHTCLICK opens a menu whose commands work on the line of the caret.
+	const auto position = execute(SCI_POSITIONFROMPOINT, point.x(), point.y());
+	const auto selections = execute(SCI_GETSELECTIONS);
+	for (intptr_t i = 0; i < selections; ++i)
+	{
+		if (position >= static_cast<intptr_t>(execute(SCI_GETSELECTIONNSTART, i)) && position < static_cast<intptr_t>(execute(SCI_GETSELECTIONNEND, i)))
+			return false;
+	}
+	execute(SCI_SETEMPTYSELECTION, position);
+	return false;
 }
 
 #define DEFAULT_FONT_NAME "Courier New"

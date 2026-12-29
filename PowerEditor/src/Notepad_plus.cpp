@@ -17,6 +17,7 @@
 
 #include "Notepad_plus.h"
 
+#include <QAbstractScrollArea>
 #include <QStandardPaths>
 #include <QAction>
 #include <QApplication>
@@ -142,6 +143,9 @@ public:
 	EditorContextMenu(ScintillaEditView& view, HWND mainWindow) : QObject(view.getHSelf()), _view(view), _mainWindow(mainWindow)
 	{
 		view.getHSelf()->installEventFilter(this);
+		// Clicks come through the viewport, where Scintilla would move the caret regardless of the preference
+		// "Keep selection when right-click outside of selection"
+		qobject_cast<QAbstractScrollArea*>(view.getHSelf())->viewport()->installEventFilter(this);
 	}
 
 protected:
@@ -154,7 +158,6 @@ protected:
 		LPARAM position = MAKELPARAM(static_cast<WORD>(-1), static_cast<WORD>(-1)); // the menu key: at the caret
 		if (contextMenu->reason() != QContextMenuEvent::Keyboard)
 		{
-			moveCaretTo(contextMenu->pos());
 			position = MAKELPARAM(static_cast<WORD>(contextMenu->globalPos().x()), static_cast<WORD>(contextMenu->globalPos().y()));
 		}
 		::SendMessage(_mainWindow, WM_CONTEXTMENU, reinterpret_cast<WPARAM>(_view.getHSelf()), position);
@@ -162,26 +165,6 @@ protected:
 	}
 
 private:
-	// As Scintilla does on Windows for a right click outside of the selection, which the preference
-	// "Keep selection when right-click outside of selection" prevents in the text area
-	void moveCaretTo(const QPoint& point) const
-	{
-		_view.getHSelf()->setFocus(Qt::MouseFocusReason);
-
-		const auto textStart = static_cast<int>(_view.execute(SCI_POINTXFROMPOSITION, 0, 0) + _view.execute(SCI_GETXOFFSET));
-		if (NppParameters::getInstance().getSVP()._rightClickKeepsSelection && point.x() >= textStart)
-			return;
-
-		const auto position = _view.execute(SCI_POSITIONFROMPOINT, point.x(), point.y());
-		const auto selections = _view.execute(SCI_GETSELECTIONS);
-		for (intptr_t i = 0; i < selections; ++i)
-		{
-			if (position >= static_cast<intptr_t>(_view.execute(SCI_GETSELECTIONNSTART, i)) && position < static_cast<intptr_t>(_view.execute(SCI_GETSELECTIONNEND, i)))
-				return;
-		}
-		_view.execute(SCI_SETEMPTYSELECTION, position);
-	}
-
 	ScintillaEditView& _view;
 	HWND _mainWindow;
 };

@@ -1176,7 +1176,8 @@ private slots:
 	}
 
 	// A right click in the editor, with the texts of the menu it brought up. A given item is then chosen from it.
-	QStringList rightClick(const QPoint& point, const QString& choose = {}, QContextMenuEvent::Reason reason = QContextMenuEvent::Mouse) const
+	QStringList rightClick(const QPoint& point, const QString& choose = {}, QContextMenuEvent::Reason reason = QContextMenuEvent::Mouse,
+		HWND editor = nullptr) const
 	{
 		QStringList texts;
 		QTimer::singleShot(0, mainWindow(), [&texts, &choose]()
@@ -1198,9 +1199,23 @@ private slots:
 			if (chosen)
 				chosen->trigger();
 		});
-		HWND editor = currentEditor();
-		QContextMenuEvent event(reason, point, editor->mapToGlobal(point));
-		QApplication::sendEvent(editor, &event);
+		if (!editor)
+			editor = currentEditor();
+		// The mouse reaches the viewport, the menu key the editor
+		QWidget* target = editor;
+		if (reason == QContextMenuEvent::Mouse)
+		{
+			QWidget* viewport = qobject_cast<QAbstractScrollArea*>(editor)->viewport();
+			target = viewport;
+			QMouseEvent press(QEvent::MouseButtonPress, point, viewport->mapToGlobal(point), Qt::RightButton, Qt::RightButton, Qt::NoModifier);
+			QApplication::sendEvent(viewport, &press);
+		}
+		// The bookmark margin has opened its menu by now
+		if (texts.isEmpty())
+		{
+			QContextMenuEvent event(reason, point, target->mapToGlobal(point));
+			QApplication::sendEvent(target, &event);
+		}
 		QCoreApplication::processEvents();
 		return texts;
 	}
@@ -1251,6 +1266,45 @@ private slots:
 		const QStringList byKeyboard = rightClick(QPoint(1, 1), {}, QContextMenuEvent::Keyboard);
 		QVERIFY(byKeyboard.contains(QStringLiteral("Copy")));
 		QCOMPARE(selection(), Span(0, 10));
+	}
+
+	// The commands of these menus work on the line of the caret, so the click has to move it there first
+	void rightClickMovesCaretInMarginAndResults()
+	{
+		openWithContent(QStringLiteral("rightClickLine.txt"), "needle one\nnothing\nneedle two\nlast\n");
+		HWND editor = currentEditor();
+		const auto sci = [](HWND view, UINT message, WPARAM wParam = 0, LPARAM lParam = 0) { return ::SendMessage(view, message, wParam, lParam); };
+
+		sci(editor, SCI_GOTOPOS, 0);
+		const auto marginX = static_cast<int>(sci(editor, SCI_GETMARGINLEFT) + sci(editor, SCI_GETMARGINWIDTHN, 0) + sci(editor, SCI_GETMARGINWIDTHN, 1) / 2);
+		const LRESULT thirdLine = sci(editor, SCI_POSITIONFROMLINE, 2);
+		const QStringList items = rightClick(QPoint(marginX, pointOfPosition(static_cast<int>(thirdLine)).y()));
+		QVERIFY2(!items.isEmpty() && !items.contains(QStringLiteral("Paste")), qPrintable(items.join(u',')));
+		QCOMPARE(sci(editor, SCI_GETCURRENTPOS), thirdLine);
+
+		command(IDM_SEARCH_FIND);
+		resetFindOptions();
+		setComboText(IDFINDWHAT, QStringLiteral("needle"));
+		click(IDC_FINDALL_CURRENTFILE);
+		findDialog()->hide();
+		HWND results = nullptr;
+		const QList<QDockWidget*> docks = mainWindow()->findChildren<QDockWidget*>();
+		for (const QDockWidget* dock : docks)
+		{
+			if (auto* view = dock->findChild<ScintillaEditBase*>(); view && dock->isVisible())
+				results = view;
+		}
+		QVERIFY(results);
+
+		// Lines: the search, the file, the two hits
+		sci(results, SCI_GOTOPOS, 0);
+		const LRESULT hit = sci(results, SCI_POSITIONFROMLINE, 3) + 2;
+		const QPoint point(static_cast<int>(sci(results, SCI_POINTXFROMPOSITION, 0, hit)) + 1, static_cast<int>(sci(results, SCI_POINTYFROMPOSITION, 0, hit)) + 2);
+		QApplication::clipboard()->setText(QStringLiteral("before"));
+		rightClick(point, QStringLiteral("Copy Selected Line(s)"), QContextMenuEvent::Mouse, results);
+		QCOMPARE(sci(results, SCI_LINEFROMPOSITION, sci(results, SCI_GETCURRENTPOS)), LRESULT{3});
+		QTRY_VERIFY2(QApplication::clipboard()->text().contains(QStringLiteral("needle two")), qPrintable(QApplication::clipboard()->text()));
+		QVERIFY2(!QApplication::clipboard()->text().contains(QStringLiteral("needle one")), qPrintable(QApplication::clipboard()->text()));
 	}
 
 	// Texts within the lines that are not in the document, which the port adds to Scintilla for language servers
