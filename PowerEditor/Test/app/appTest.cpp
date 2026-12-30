@@ -6730,6 +6730,86 @@ QT_WARNING_POP
 		return dialog;
 	}
 
+	// Preferences: number fields, buttons that go off together, and a language's own indentation
+	void preferenceFields()
+	{
+		QWidget* dialog = preferencesAt(QStringLiteral("Indentation"));
+		QVERIFY(dialog);
+		NppParameters& params = NppParameters::getInstance();
+		NppGUI& gui = params.getNppGUI();
+		auto* categories = nppFindControl(dialog, IDC_LIST_DLGTITLE);
+		const auto check = [dialog](int id) { return qobject_cast<QAbstractButton*>(nppFindControl(dialog, id)); };
+		const auto page = [this](const char* name) { return preferencesAt(QString::fromLatin1(name)) != nullptr; };
+		const auto type = [dialog, categories](int id, const QString& text)
+		{
+			auto* edit = qobject_cast<QLineEdit*>(nppFindControl(dialog, id));
+			dialog->activateWindow();
+			edit->setFocus();
+			edit->selectAll();
+			QTest::keyClick(edit, Qt::Key_Backspace);
+			QTest::keyClicks(edit, text);
+			categories->setFocus();
+			return edit->text();
+		};
+
+		// Two digits for the tab size, and an emptied field gets its number back
+		const int tabSize = gui._tabSize;
+		QCOMPARE(type(IDC_EDIT_TABSIZEVAL, QStringLiteral("99999")), QStringLiteral("99"));
+		QCOMPARE(gui._tabSize, 99);
+		QCOMPARE(type(IDC_EDIT_TABSIZEVAL, QString::number(tabSize)), QString::number(tabSize));
+		QCOMPARE(type(IDC_EDIT_TABSIZEVAL, QString()), QString::number(tabSize));
+		QCOMPARE(gui._tabSize, tabSize);
+
+		// A language that stops using the default is written down at once, with the same size too
+		auto* languages = qobject_cast<QListWidget*>(nppFindControl(dialog, IDC_LIST_TABSETTNG));
+		const QList<QListWidgetItem*> found = languages->findItems(QStringLiteral("C++"), Qt::MatchExactly);
+		QCOMPARE(found.size(), 1);
+		languages->setCurrentItem(found.first());
+		auto* useDefault = check(IDC_CHECK_DEFAULTTABVALUE);
+		QVERIFY(useDefault->isChecked());
+		const auto savedTabs = [this]()
+		{
+			QXmlStreamReader xml(readFile(_home.path() + QStringLiteral("/.config/notepad++/langs.xml")));
+			while (!xml.atEnd())
+			{
+				if (xml.readNext() == QXmlStreamReader::StartElement && xml.name() == u"Language" && xml.attributes().value(u"name") == u"cpp")
+					return xml.attributes().value(u"tabSettings").toString();
+			}
+			return QStringLiteral("missing");
+		};
+		useDefault->click();
+		QCOMPARE(savedTabs(), QString::number(tabSize + (gui._tabReplacedBySpace ? 128 : 0)));
+		useDefault->click();
+		QCOMPARE(savedTabs(), QStringLiteral("-1"));
+
+		// The limits that the page names
+		QVERIFY(page("Recent Files History"));
+		const int customLength = params.getRecentFileCustomLength();
+		check(IDC_RADIO_CUSTOMIZELENTH)->click();
+		QCOMPARE(type(IDC_EDIT_CUSTOMIZELENGTHVAL, QStringLiteral("99999")), QStringLiteral("259"));
+		params.setRecentFileCustomLength(customLength);
+
+		// One of the two choices for the word characters
+		QVERIFY(page("Delimiter"));
+		const bool isDefault = gui._isWordCharDefault;
+		check(IDC_RADIO_WORDCHAR_CUSTOM)->click();
+		QVERIFY(!check(IDC_RADIO_WORDCHAR_DEFAULT)->isChecked());
+		check(IDC_RADIO_WORDCHAR_DEFAULT)->click();
+		QVERIFY(!check(IDC_RADIO_WORDCHAR_CUSTOM)->isChecked());
+		if (!isDefault)
+			check(IDC_RADIO_WORDCHAR_CUSTOM)->click();
+
+		// No choice left with auto-completion off
+		QVERIFY(page("Auto-Completion"));
+		QVERIFY(check(IDD_AUTOC_ENABLECHECK)->isChecked());
+		check(IDD_AUTOC_ENABLECHECK)->click();
+		for (int id : {IDD_AUTOC_FUNCRADIO, IDD_AUTOC_WORDRADIO, IDD_AUTOC_BOTHRADIO})
+			QVERIFY(!check(id)->isChecked());
+		check(IDD_AUTOC_ENABLECHECK)->click();
+		QVERIFY(check(IDD_AUTOC_BOTHRADIO)->isChecked());
+		dialog->hide();
+	}
+
 	// Word wrap belongs to each document, and the preferences give it to new ones
 	void wordWrapPerDocument()
 	{

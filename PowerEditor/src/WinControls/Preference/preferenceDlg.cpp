@@ -3759,9 +3759,13 @@ intptr_t IndentationSubDlg::onCommand(WPARAM wParam, LPARAM lParam)
 			enableItem(IDC_RADIO_USINGTAB, !useDefaultTab);
 			enableItem(IDC_CHECK_BACKSPACEUNINDENT, !useDefaultTab);
 
-			// write in langs.xml
+			// write in langs.xml. The original leaves the second case to the EN_CHANGE of the size, which Qt doesn't send for the same text
 			if (useDefaultTab)
 				nppParam.insertTabInfo(lang->getLangName(), -1, false);
+			else
+				nppParam.insertTabInfo(lang->getLangName(), lang->getTabInfo(), lang->_isBackspaceUnindent);
+
+			::SendMessage(mainWindow(), NPPM_INTERNAL_SET_TAB_SETTINGS, 0, 0);
 
 			redrawDlgItem(IDC_TABSIZE_STATIC);
 			redrawDlgItem(IDC_INDENTUSING_STATIC);
