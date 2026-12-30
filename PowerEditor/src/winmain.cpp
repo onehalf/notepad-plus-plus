@@ -290,7 +290,8 @@ class MouseNavigationFilter : public QObject
 public:
 	bool eventFilter(QObject* watched, QEvent* event) override
 	{
-		if (event->type() == QEvent::MouseButtonPress && Notepad_plus_Window::gNppHWND)
+		// Each press comes here for the window first and then for the widgets in it: take only the first
+		if (event->type() == QEvent::MouseButtonPress && watched->isWindowType() && Notepad_plus_Window::gNppHWND)
 		{
 			const auto* mouseEvent = static_cast<QMouseEvent*>(event);
 			if (mouseEvent->button() == Qt::BackButton)
