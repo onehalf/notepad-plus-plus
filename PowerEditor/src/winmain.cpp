@@ -21,6 +21,7 @@
 #include <QEvent>
 #include <QMessageBox>
 #include <QMouseEvent>
+#include <QStyleHints>
 #include <QThread>
 
 #include <chrono>
@@ -326,6 +327,12 @@ int main(int argc, char* argv[])
 	QApplication application(argc, argv);
 	QCoreApplication::setApplicationName(QStringLiteral("Notepad++"));
 	QGuiApplication::setDesktopFileName(QStringLiteral("notepad-plus-plus"));
+
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	// As on Win32, where turning the wheel with the right button held switches documents. On other systems the menu opens
+	// on the press by default, before the wheel can turn.
+	QGuiApplication::styleHints()->setContextMenuTrigger(Qt::ContextMenuTrigger::Release);
+#endif
 
 	const bool TheFirstOne = !nppIsInstanceRunning();
 

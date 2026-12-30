@@ -28,11 +28,13 @@
 #include <QPlainTextEdit>
 #include <QStackedWidget>
 #include <QStatusBar>
+#include <QStyleHints>
 #include <QSlider>
 #include <QStandardPaths>
 #include <QScrollArea>
 #include <QScrollBar>
 #include <QProcess>
+#include <QScopeGuard>
 #include <QSplitter>
 #include <QSplitterHandle>
 #include <QWheelEvent>
@@ -1680,6 +1682,58 @@ private slots:
 		command(IDC_NEXT_DOC);
 		QTRY_VERIFY(!QApplication::activeModalWidget());
 		QVERIFY(currentPath() != _files.filePath(QStringLiteral("switchTwo.txt")));
+	}
+
+	void wheelWithRightButtonSwitchesDocuments()
+	{
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+		const auto trigger = QGuiApplication::styleHints()->contextMenuTrigger();
+		QGuiApplication::styleHints()->setContextMenuTrigger(Qt::ContextMenuTrigger::Release); // as main() does
+		const bool switcher = NppParameters::getInstance().getNppGUI()._doTaskList;
+		const auto restore = qScopeGuard([trigger, switcher]()
+		{
+			QGuiApplication::styleHints()->setContextMenuTrigger(trigger);
+			NppParameters::getInstance().getNppGUI()._doTaskList = switcher;
+		});
+		openWithContent(QStringLiteral("rightWheelOne.txt"), "one\n");
+		openWithContent(QStringLiteral("rightWheelTwo.txt"), "two\n");
+
+		// Through the window, as only that updates QGuiApplication::mouseButtons()
+		QWindow* window = mainWindow()->windowHandle();
+		const auto inEditor = [this]() { return currentEditor()->mapTo(mainWindow(), QPoint(100, 40)); };
+		for (const bool withSwitcher : { false, true })
+		{
+			NppParameters::getInstance().getNppGUI()._doTaskList = withSwitcher;
+			const QString before = currentPath();
+			const QPoint point = inEditor();
+			bool wasShown = false;
+			QTest::mousePress(window, Qt::RightButton, Qt::NoModifier, point);
+			QVERIFY(!QApplication::activePopupWidget());
+			if (withSwitcher)
+			{
+				QTimer::singleShot(300, mainWindow(), [&wasShown, point]()
+				{
+					QWidget* dialog = QApplication::activeModalWidget();
+					wasShown = dialog && QWidget::mouseGrabber();
+					if (dialog)
+						QTest::mouseRelease(dialog->windowHandle(), Qt::RightButton, Qt::NoModifier, point);
+				});
+			}
+			QTest::wheelEvent(window, point, QPoint(0, -120));
+			if (!withSwitcher)
+				QTest::mouseRelease(window, Qt::RightButton, Qt::NoModifier, point);
+			QCOMPARE(wasShown, withSwitcher);
+			QTRY_VERIFY(!QApplication::activeModalWidget());
+			QVERIFY(!QWidget::mouseGrabber());
+			QVERIFY(!QApplication::activePopupWidget());
+			QVERIFY(currentPath() != before);
+
+			// The next right click has its menu again
+			QVERIFY(!rightClick(QPoint(100, 40)).isEmpty());
+		}
+#else
+		QSKIP("The context menu opens on the press before Qt 6.8");
+#endif
 	}
 
 	void functionList()

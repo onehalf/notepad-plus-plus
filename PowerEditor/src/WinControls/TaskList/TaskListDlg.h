@@ -67,6 +67,7 @@ public :
 	void moveSelection(int direction);
 	void pickCurrent();
 	void dismiss();
+	void takeMouse();
 
 protected :
 	void onCancel() override { dismiss(); }

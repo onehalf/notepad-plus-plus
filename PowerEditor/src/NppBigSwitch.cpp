@@ -1103,7 +1103,11 @@ LRESULT Notepad_plus::process(HWND hwnd, UINT message, WPARAM wParam, LPARAM lPa
 
 				nppParam._isTaskListRBUTTONUP_Active = true;
 				short zDelta = (short) HIWORD(wParam);
-				return ::SendMessage(hwnd, WM_COMMAND, zDelta>0?IDC_PREV_DOC:IDC_NEXT_DOC, 0);
+				const LRESULT result = ::SendMessage(hwnd, WM_COMMAND, zDelta>0?IDC_PREV_DOC:IDC_NEXT_DOC, 0);
+				// The document switcher has used the release already, so there is no context menu left to suppress
+				if (!(QGuiApplication::mouseButtons() & Qt::RightButton))
+					nppParam._isTaskListRBUTTONUP_Active = false;
+				return result;
 			}
 			return TRUE;
 		}

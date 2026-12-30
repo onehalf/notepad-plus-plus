@@ -729,7 +729,7 @@ bool ScintillaEditView::handleWheel(const QWheelEvent* event)
 	// Right button held while wheeling: the main window switches documents
 	if (event->buttons() & Qt::RightButton)
 	{
-		::SendMessage(_hParent, WM_MOUSEWHEEL, MAKEWPARAM(0, static_cast<WORD>(delta)), 0);
+		::SendMessage(_hParent, WM_MOUSEWHEEL, MAKEWPARAM(MK_RBUTTON, static_cast<WORD>(delta)), 0);
 		return true;
 	}
 

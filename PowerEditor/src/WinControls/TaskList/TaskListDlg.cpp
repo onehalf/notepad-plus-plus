@@ -119,8 +119,21 @@ namespace
 
 				case QEvent::Wheel:
 				{
-					_owner->moveSelection(static_cast<QWheelEvent*>(event)->angleDelta().y() > 0 ? -1 : 1);
+					if (const int delta = static_cast<QWheelEvent*>(event)->angleDelta().y())
+						_owner->moveSelection(delta > 0 ? -1 : 1);
+					event->accept();
 					return true;
+				}
+
+				// The window is on the screen now, before that the mouse can't be taken
+				case QEvent::Paint:
+				{
+					if (!_isShown)
+					{
+						_isShown = true;
+						_owner->takeMouse();
+					}
+					break;
 				}
 
 				default:
@@ -131,6 +144,7 @@ namespace
 
 	private:
 		TaskListDlg* _owner;
+		bool _isShown = false;
 	};
 }
 
@@ -178,7 +192,11 @@ int TaskListDlg::doDialog(bool isRTL)
 	}
 
 	QObject::connect(_list, &QListWidget::itemClicked, dialog, [this]() { pickCurrent(); });
-	_list->installEventFilter(new SwitcherEvents(this, dialog));
+	// The mouse reaches the list's viewport, or the dialog when it is outside of the list
+	auto* events = new SwitcherEvents(this, dialog);
+	_list->installEventFilter(events);
+	_list->viewport()->installEventFilter(events);
+	dialog->installEventFilter(events);
 
 	selectRow(i2set);
 
@@ -191,9 +209,9 @@ int TaskListDlg::doDialog(bool isRTL)
 	_list->setFocus();
 
 	// Ctrl may be up already, when the switcher was slower to come than the user's fingers
-	QTimer::singleShot(0, dialog, [this]()
+	QTimer::singleShot(0, dialog, [this, dialog]()
 	{
-		if (!(QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier) && !(QGuiApplication::mouseButtons() & Qt::RightButton))
+		if (dialog->isVisible() && !(QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier) && !(QGuiApplication::mouseButtons() & Qt::RightButton))
 			pickCurrent();
 	});
 
@@ -237,7 +255,26 @@ void TaskListDlg::pickCurrent()
 	dismiss();
 }
 
+// With the right button held, the mouse still belongs to the window where it was pressed. That one is blocked by the switcher
+// now, so neither the wheel nor the release would arrive anywhere.
+void TaskListDlg::takeMouse()
+{
+	if (QGuiApplication::mouseButtons() & Qt::RightButton)
+		_list->grabMouse();
+	else if (!(QGuiApplication::queryKeyboardModifiers() & Qt::ControlModifier))
+	{
+		// Released before the switcher was there. Once the dialog is closed, this object may be gone.
+		QTimer::singleShot(0, _hSelf, [this, dialog = _hSelf]()
+		{
+			if (dialog->isVisible())
+				pickCurrent();
+		});
+	}
+}
+
 void TaskListDlg::dismiss()
 {
+	if (QWidget::mouseGrabber() == _list)
+		_list->releaseMouse();
 	endDialog(-1);
 }
