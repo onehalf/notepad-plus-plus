@@ -8701,7 +8701,17 @@ std::wstring NppParameters::writeStyles(LexerStylerArray& lexersStylers, StyleAr
 	const auto savePath = _themeSwitcher.getSavePathFrom(_pXmlUserStylerDoc._path);
 	if (!savePath.empty())
 	{
-		static_cast<void>(NppXml::saveFile(_pXmlUserStylerDoc._doc, savePath.c_str()));
+		if (NppXml::saveFile(_pXmlUserStylerDoc._doc, savePath.c_str()))
+		{
+			// The theme is the user's own copy from now on. Otherwise choosing it again would show the original until the next start
+			for (auto& theme : _themeSwitcher._themeList)
+			{
+				if (theme.second == _pXmlUserStylerDoc._path)
+					theme.second = savePath;
+			}
+			if (_nppGUI._themeName == _pXmlUserStylerDoc._path)
+				_nppGUI._themeName = savePath;
+		}
 		return savePath;
 	}
 

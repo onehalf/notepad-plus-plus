@@ -706,12 +706,11 @@ bool WordStyleDlg::switchToTheme()
 {
 	const int iSel = _hSwitch2ThemeCombo->currentIndex();
 
-	const std::wstring prevThemeName = _themeName;
+	std::wstring prevThemeName = _themeName;
 
 	NppParameters& nppParamInst = NppParameters::getInstance();
 	ThemeSwitcher & themeSwitcher = nppParamInst.getThemeSwitcher();
 	const std::pair<std::wstring, std::wstring>& themeInfo = themeSwitcher.getElementFromIndex(iSel);
-	_themeName = themeInfo.second;
 
 	if (_isThemeDirty)
 	{
@@ -725,8 +724,13 @@ bool WordStyleDlg::switchToTheme()
 			0,
 			themeFileName.c_str());
 		if ( mb_response == IDYES )
-			(NppParameters::getInstance()).writeStyles(_lsArray, _globalStyles);
+		{
+			const wstring newSavedFilePath = nppParamInst.writeStyles(_lsArray, _globalStyles);
+			if (!newSavedFilePath.empty())
+				prevThemeName = newSavedFilePath;
+		}
 	}
+	_themeName = themeInfo.second; // after saving, which can change the path
 
 	if (!nppParamInst.reloadStylers(_themeName.c_str()))
 	{

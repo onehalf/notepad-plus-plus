@@ -2610,6 +2610,43 @@ private slots:
 		send(WM_COMMAND, IDM_FILE_CLOSE);
 	}
 
+	// The changes of an installed theme are saved to the user's own copy. Choosing the theme again shows that one
+	void editedThemeIsKept()
+	{
+		command(IDM_LANGSTYLE_CONFIG_DLG);
+		QWidget* dialog = visibleDialogWith(IDC_LANGUAGES_COMBO);
+		QVERIFY(dialog);
+		auto* themes = qobject_cast<QComboBox*>(nppFindControl(dialog, IDC_SWITCH2THEME_COMBO));
+		auto* bold = qobject_cast<QAbstractButton*>(nppFindControl(dialog, IDC_BOLD_CHECK));
+		const int bespin = themes->findText(QStringLiteral("Bespin"));
+		QVERIFY(bespin > 0);
+		const auto choose = [themes](int index)
+		{
+			themes->setCurrentIndex(index);
+			Q_EMIT themes->activated(index);
+		};
+
+		choose(bespin);
+		const bool wasBold = bold->isChecked(); // of the default style
+		bold->click();
+		answerModalDialog(IDYES);
+		choose(0);
+		QVERIFY(QFile::exists(_home.path() + QStringLiteral("/.config/notepad++/themes/Bespin.xml")));
+		choose(bespin);
+		QCOMPARE(bold->isChecked(), !wasBold);
+
+		// Saving a second time keeps the first changes, and the same theme can be chosen again
+		auto* italic = qobject_cast<QAbstractButton*>(nppFindControl(dialog, IDC_ITALIC_CHECK));
+		const bool wasItalic = italic->isChecked();
+		italic->click();
+		answerModalDialog(IDYES);
+		choose(bespin);
+		QCOMPARE(bold->isChecked(), !wasBold);
+		QCOMPARE(italic->isChecked(), !wasItalic);
+		choose(0);
+		qobject_cast<QAbstractButton*>(nppFindControl(dialog, IDCANCEL))->click();
+	}
+
 	// Clicks a colour button and chooses the colour in its popup
 	bool pickColour(QAbstractButton* button, COLORREF colour) const
 	{
