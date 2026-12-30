@@ -2093,7 +2093,7 @@ intptr_t FindReplaceDlg::onCommand(WPARAM wParam, [[maybe_unused]] LPARAM lParam
 
 					setStatusbarMessage(result, FSMessage, reasonMsg);
 				}
-				grabFocus();
+				dlgItem(IDFINDWHAT)->setFocus(); // Windows passes the dialog's focus on to its first control
 			}
 		}
 		return TRUE;
@@ -2147,7 +2147,7 @@ intptr_t FindReplaceDlg::onCommand(WPARAM wParam, [[maybe_unused]] LPARAM lParam
 				if (isMacroRecording)
 					saveInMacro(wParam, FR_OP_FIND);
 				
-				grabFocus();
+				dlgItem(IDFINDWHAT)->setFocus(); // Windows passes the dialog's focus on to its first control
 			}
 		}
 		return TRUE;
@@ -2201,7 +2201,7 @@ intptr_t FindReplaceDlg::onCommand(WPARAM wParam, [[maybe_unused]] LPARAM lParam
 					setStatusbarMessage(result, FSMessage, reasonMsg);
 				}
 				
-				grabFocus();
+				dlgItem(IDFINDWHAT)->setFocus(); // Windows passes the dialog's focus on to its first control
 			}
 		}
 		return TRUE;
@@ -3473,7 +3473,8 @@ void FindReplaceDlg::findAllIn(InWhat op)
 		{
 			// Show finder
 			_pFinder->display();
-			grabFocus(); // no hits
+			if (QWidget* findWhat = dlgItem(IDFINDWHAT)) // a macro can search before there is a dialog
+				findWhat->setFocus(); // no hits
 		}
 	}
 	else if (QWidget* folder = dlgItem(IDD_FINDINFILES_DIR_COMBO)) // error - search folder doesn't exist

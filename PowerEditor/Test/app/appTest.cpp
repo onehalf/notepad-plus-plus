@@ -7329,6 +7329,45 @@ QT_WARNING_POP
 			IDOK, IDREPLACE, IDREPLACEALL, IDCANCEL, IDC_TRANSPARENT_CHECK, IDC_PERCENTAGE_SLIDER });
 	}
 
+	// The arrow keys on the tabs change the page, a click on the current tab changes nothing, and after counting and
+	// marking the keyboard is in the search field
+	void findDialogKeyboard()
+	{
+		command(IDM_SEARCH_FIND);
+		QWidget* dialog = findDialog();
+		QVERIFY(dialog);
+		auto* tabs = dialog->findChild<QTabBar*>();
+		QVERIFY(tabs);
+		QCOMPARE(tabs->currentIndex(), 0);
+		tabs->setFocus();
+		QTest::keyClick(tabs, Qt::Key_Right);
+		QCOMPARE(tabs->currentIndex(), 1);
+		QCOMPARE(dialog->windowTitle(), QStringLiteral("Replace"));
+		QVERIFY(nppFindControl(dialog, IDREPLACEWITH)->isVisible());
+
+		auto* matchCase = nppFindControl(dialog, IDMATCHCASE);
+		matchCase->setFocus();
+		QTest::mouseClick(tabs, Qt::LeftButton, Qt::NoModifier, tabs->tabRect(1).center());
+		QCOMPARE(dialog->focusWidget(), matchCase);
+		QTest::mouseClick(tabs, Qt::LeftButton, Qt::NoModifier, tabs->tabRect(0).center());
+		QCOMPARE(dialog->windowTitle(), QStringLiteral("Find"));
+
+		const auto isInSearchField = [dialog]()
+		{
+			QWidget* field = nppFindControl(dialog, IDFINDWHAT);
+			return dialog->focusWidget() && (dialog->focusWidget() == field || field->isAncestorOf(dialog->focusWidget()));
+		};
+		setComboText(IDFINDWHAT, QStringLiteral("nothing has this name"));
+		nppFindControl(dialog, IDCCOUNTALL)->setFocus();
+		click(IDCCOUNTALL);
+		QVERIFY(isInSearchField());
+		command(IDM_SEARCH_MARK);
+		nppFindControl(dialog, IDCMARKALL)->setFocus();
+		click(IDCMARKALL);
+		QVERIFY(isInSearchField());
+		dialog->hide();
+	}
+
 	// The dialog for the shortcut of a new Run command says when the key is taken
 	void runCommandKeyConflict()
 	{
