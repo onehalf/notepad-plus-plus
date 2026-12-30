@@ -19,6 +19,8 @@
 
 #include <cstdlib>
 #include <QToolButton>
+#include <QToolTip>
+#include <QHelpEvent>
 #include <QMenu>
 #include <QImage>
 #include <QLayout>
@@ -38,6 +40,7 @@
 #include "Parameters.h"
 #include "menuCmdID.h"
 #include "resource.h"
+#include "shortcut.h"
 
 namespace
 {
@@ -199,6 +202,31 @@ namespace
 		}
 		return icon;
 	}
+
+	// Shows the name of a button's command as its tooltip. It asks when the tooltip is due, as on Windows, so the
+	// name follows the language, and those of plugin commands are known by then.
+	class CommandTip : public QObject
+	{
+	public:
+		CommandTip(int cmdID, QObject* button) : QObject(button), _cmdID(cmdID) {}
+
+		bool eventFilter(QObject* object, QEvent* event) override
+		{
+			if (event->type() != QEvent::ToolTip)
+				return QObject::eventFilter(object, event);
+
+			constexpr size_t maxLength = 80; // longer names get no tooltip on Windows
+			std::wstring name;
+			getNameStrFromCmd(static_cast<DWORD>(_cmdID), name);
+			if (name.length() >= maxLength)
+				name.clear();
+			QToolTip::showText(static_cast<QHelpEvent*>(event)->globalPos(), QString::fromStdWString(name), static_cast<QWidget*>(object));
+			return true;
+		}
+
+	private:
+		const int _cmdID;
+	};
 }
 
 void ToolBar::setButtonMenus(int cmdID, QMenu* dropDown, QMenu* contextMenu)
@@ -340,6 +368,8 @@ QAction* ToolBar::addCommand(int cmdID)
 	action->setCheckable(false);
 	action->setData(cmdID); // for plugins, which find their buttons by it
 	_actions[cmdID] = action;
+	if (QWidget* button = toolbar->widgetForAction(action))
+		button->installEventFilter(new CommandTip(cmdID, button));
 	return action;
 }
 

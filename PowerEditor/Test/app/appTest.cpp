@@ -54,7 +54,9 @@
 #include <QTreeWidget>
 #include <QTimer>
 #include <QToolButton>
+#include <QHelpEvent>
 #include <QToolBar>
+#include <QToolTip>
 
 #include <algorithm>
 #include <chrono>
@@ -4484,6 +4486,54 @@ QT_WARNING_POP
 		QCOMPARE(nppIsMenuCommandChecked(mainMenu, IDM_VIEW_FUNC_LIST), !isListed);
 
 		send(WM_COMMAND, IDM_FILE_CLOSE);
+	}
+
+	void toolbarTooltips()
+	{
+		QToolBar* toolbar = mainWindow()->findChild<QToolBar*>(QStringLiteral("mainToolBar"));
+		QVERIFY(toolbar);
+		const HMENU mainMenu = reinterpret_cast<HMENU>(::SendMessage(mainWindow(), NPPM_GETMENUHANDLE, NPPMAINMENU, 0));
+		const auto tipOf = [](QWidget* button)
+		{
+			const QPoint middle = button->rect().center();
+			QHelpEvent event(QEvent::ToolTip, middle, button->mapToGlobal(middle));
+			QApplication::sendEvent(button, &event);
+			return QToolTip::text();
+		};
+
+		// Every button shows the name of its command, without the shortcut, also when it is disabled
+		QWidget* newButton = nullptr;
+		int nbButtons = 0;
+		int nbDisabled = 0;
+		const QList<QAction*> actions = toolbar->actions();
+		for (QAction* action : actions)
+		{
+			if (action->isSeparator())
+				continue;
+			QWidget* button = toolbar->widgetForAction(action);
+			const int cmdID = action->data().toInt();
+			QString name = QString::fromStdWString(nppMenuCommandText(mainMenu, cmdID)).section(QLatin1Char('\t'), 0, 0);
+			name.remove(QLatin1Char('&'));
+			QVERIFY2(!name.isEmpty(), qPrintable(QString::number(cmdID)));
+			QCOMPARE(tipOf(button), name);
+			++nbButtons;
+			nbDisabled += button->isEnabled() ? 0 : 1;
+			if (cmdID == IDM_FILE_NEW)
+				newButton = button;
+		}
+		QVERIFY(nbButtons > 25);
+		QVERIFY(nbDisabled > 0);
+		QVERIFY(newButton);
+
+		// The name follows the menu, as after a change of language. A very long one is not shown.
+		const std::wstring original = nppMenuCommandText(mainMenu, IDM_FILE_NEW);
+		nppSetMenuCommandText(mainMenu, IDM_FILE_NEW, L"&Nouveau\tCtrl+N");
+		const QString renamed = tipOf(newButton);
+		nppSetMenuCommandText(mainMenu, IDM_FILE_NEW, std::wstring(80, L'x'));
+		tipOf(newButton);
+		nppSetMenuCommandText(mainMenu, IDM_FILE_NEW, original);
+		QCOMPARE(renamed, QStringLiteral("Nouveau"));
+		QTRY_VERIFY(!QToolTip::isVisible());
 	}
 
 	void toolbarAndPanelIcons()
