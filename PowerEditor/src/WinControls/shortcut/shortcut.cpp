@@ -1137,14 +1137,17 @@ int ScintillaKeyMap::doDialog()
 		validateDialog();
 	});
 
-	QObject::connect(ui.listKeys, &QListWidget::currentRowChanged, &dialog, [&](int row)
+	const auto onKeySelected = [&]()
 	{
-		if (row >= 0)
+		if (ui.listKeys->currentRow() >= 0)
 		{
 			showCurrentSettings();
 			validateDialog();
 		}
-	});
+	};
+	QObject::connect(ui.listKeys, &QListWidget::currentRowChanged, &dialog, onKeySelected);
+	// A click on the selected key as well: it brings back that key after the boxes were changed
+	QObject::connect(ui.listKeys, &QListWidget::itemClicked, &dialog, onKeySelected);
 
 	QObject::connect(ui.ok, &QPushButton::clicked, &dialog, &QDialog::accept);
 	QObject::connect(ui.cancel, &QPushButton::clicked, &dialog, &QDialog::reject);

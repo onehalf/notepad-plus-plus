@@ -1402,6 +1402,7 @@ int StylerDlg::doDialog()
 
 	initControls();
 	connectControls();
+	dlgItem(IDOK)->setFocus();
 
 	goToCenter();
 	return runModal();
