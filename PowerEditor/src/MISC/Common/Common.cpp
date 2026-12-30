@@ -102,7 +102,17 @@ FILE* _wfopen(const wchar_t* path, const wchar_t* mode)
 {
 	const std::string narrowPath = QString::fromWCharArray(path).toUtf8().toStdString();
 	const std::string narrowMode = QString::fromWCharArray(mode).toStdString();
-	return std::fopen(narrowPath.c_str(), narrowMode.c_str());
+	FILE* file = std::fopen(narrowPath.c_str(), narrowMode.c_str());
+
+	// Windows refuses to open a folder. Here that works for reading, and only the reading fails
+	struct stat status{};
+	if (file && fstat(fileno(file), &status) == 0 && S_ISDIR(status.st_mode))
+	{
+		std::fclose(file);
+		errno = EISDIR;
+		return nullptr;
+	}
+	return file;
 }
 #endif
 

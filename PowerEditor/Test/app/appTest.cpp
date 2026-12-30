@@ -1534,6 +1534,24 @@ private slots:
 		gui._fileAutoDetection = detection;
 	}
 
+	// A folder in the place of the file can't be read, so the text stays: it may be the only copy
+	void reloadFromFolderKeepsText()
+	{
+		const QString path = _files.filePath(QStringLiteral("becomesFolder.txt"));
+		NppGUI& gui = NppParameters::getInstance().getNppGUI();
+		const int detection = gui._fileAutoDetection;
+		gui._fileAutoDetection = cdDisabled; // it would ask about the deleted file
+		openWithContent(QStringLiteral("becomesFolder.txt"), "only here\n");
+		QVERIFY(QFile::remove(path));
+		QVERIFY(QDir().mkdir(path));
+		send(NPPM_RELOADBUFFERID, reinterpret_cast<WPARAM>(currentBuffer()->getID()), 0);
+		const QByteArray text = editorText();
+		QVERIFY(QDir().rmdir(path));
+		gui._fileAutoDetection = detection;
+		writeFile(path, "only here\n"); // so that nothing asks about it later
+		QCOMPARE(text, QByteArray("only here\n"));
+	}
+
 	// A question that has to be answered can't be escaped: for a deleted file that would mean "No", and close the document
 	void questionsWithoutCancelIgnoreEscape()
 	{
