@@ -33,6 +33,17 @@
 #include "resource.h"
 #include "ui_RunMacroDlg.h"
 
+namespace
+{
+	// An empty field gets 1 when it loses the focus. editingFinished alone is not enough, it isn't emitted for a text the validator doesn't accept
+	class TimesValidator : public QIntValidator
+	{
+	public:
+		explicit TimesValidator(QObject* parent) : QIntValidator(0, 9999, parent) {}
+		void fixup(QString& input) const override { input = QStringLiteral("1"); }
+	};
+}
+
 void RunMacroDlg::initMacroList()
 {
 	if (!isCreated()) return;
@@ -62,7 +73,7 @@ void RunMacroDlg::doDialog(bool isRTL)
 		ui.setupUi(dialog);
 
 		initMacroList();
-		ui.mRunTimes->setValidator(new QIntValidator(0, 9999, ui.mRunTimes));
+		ui.mRunTimes->setValidator(new TimesValidator(ui.mRunTimes));
 		ui.mRunTimes->setText(QString::number(_times));
 		ui.mRunMulti->setChecked(true);
 		goToCenter();

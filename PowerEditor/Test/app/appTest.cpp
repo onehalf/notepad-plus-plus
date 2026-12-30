@@ -7351,6 +7351,23 @@ QT_WARNING_POP
 		QVERIFY(isShown);
 	}
 
+	// An emptied number of times gets 1 when the field loses the focus
+	void runMacroTimes()
+	{
+		command(IDM_MACRO_RUNMULTIMACRODLG);
+		QWidget* dialog = visibleDialogWith(8003); // IDC_M_RUN_TIMES
+		QVERIFY(dialog);
+		dialog->activateWindow();
+		auto* times = qobject_cast<QLineEdit*>(nppFindControl(dialog, 8003));
+		times->setFocus();
+		times->selectAll();
+		QTest::keyClick(times, Qt::Key_Backspace);
+		QCOMPARE(times->text(), QString());
+		nppFindControl(dialog, 8002)->setFocus(); // IDC_M_RUN_EOF
+		QCOMPARE(times->text(), QStringLiteral("1"));
+		dialog->hide();
+	}
+
 	// The menu shows both keys of Undo and Redo
 	void menuShowsSecondKey()
 	{
