@@ -18,6 +18,7 @@
 #include "documentMap.h"
 
 #include <QDialog>
+#include <QDockWidget>
 #include <QKeyEvent>
 #include <QMouseEvent>
 #include <QPainter>
@@ -42,7 +43,8 @@ namespace
 	public:
 		ViewZoneWidget(ViewZoneDlg* zone, DocumentMap* map, QWidget* parent) : QWidget(parent), _zone(zone), _map(map)
 		{
-			setFocusPolicy(Qt::ClickFocus);
+			// The text keeps the keyboard on a click in a docked map, as on Windows
+			setFocusPolicy(Qt::NoFocus);
 		}
 
 	protected:
@@ -56,7 +58,11 @@ namespace
 
 		void mousePressEvent(QMouseEvent* event) override
 		{
-			_map->onMouseAt(event->position().toPoint().y());
+			if (qobject_cast<QDockWidget*>(window())) // floating: a window of its own, with its own keys
+				setFocus(Qt::MouseFocusReason);
+
+			if (event->button() == Qt::LeftButton)
+				_map->onMouseAt(event->position().toPoint().y());
 		}
 
 		void mouseMoveEvent(QMouseEvent* event) override
@@ -416,6 +422,7 @@ void DocumentMap::create(DockedWidgetData* data, bool isRTL)
 
 	_hwndScintilla = reinterpret_cast<HWND>(::SendMessage(_hParent, NPPM_CREATESCINTILLAHANDLE, 0, reinterpret_cast<LPARAM>(_hSelf)));
 	_pMapView = reinterpret_cast<ScintillaEditView *>(::SendMessage(_hParent, NPPM_INTERNAL_GETSCINTEDTVIEW, 0, reinterpret_cast<LPARAM>(_hwndScintilla)));
+	_hwndScintilla->setFocusPolicy(Qt::NoFocus); // or typing in a floating map would change the document
 	_pMapView->execute(SCI_SETZOOM, static_cast<WPARAM>(-10), 0);
 	_pMapView->execute(SCI_SETVSCROLLBAR, FALSE, 0);
 	_pMapView->execute(SCI_SETHSCROLLBAR, FALSE, 0);

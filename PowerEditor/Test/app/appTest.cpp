@@ -1901,6 +1901,18 @@ private slots:
 		QVERIFY(::SendMessage(currentEditor(), SCI_GETFIRSTVISIBLELINE) > before);
 		screenshot(QStringLiteral("documentMap"));
 
+		// Only the left button scrolls, and the text keeps the keyboard
+		QCOMPARE(mapEditor->focusPolicy(), Qt::NoFocus);
+		auto* text = reinterpret_cast<QWidget*>(currentEditor());
+		text->setFocus();
+		QCOMPARE(mainWindow()->focusWidget(), text);
+		const LRESULT scrolled = ::SendMessage(currentEditor(), SCI_GETFIRSTVISIBLELINE);
+		QTest::mouseClick(zone, Qt::RightButton, Qt::NoModifier, QPoint(10, 5));
+		QCOMPARE(::SendMessage(currentEditor(), SCI_GETFIRSTVISIBLELINE), scrolled);
+		QTest::mouseClick(zone, Qt::LeftButton, Qt::NoModifier, QPoint(10, 5));
+		QVERIFY(::SendMessage(currentEditor(), SCI_GETFIRSTVISIBLELINE) < scrolled);
+		QCOMPARE(mainWindow()->focusWidget(), text);
+
 		// The area keeps the width that the user gives it while no panel is in it
 		mainWindow()->resizeDocks({ mapDock }, { 260 }, Qt::Horizontal);
 		QTRY_COMPARE(mapDock->width(), 260);
@@ -5838,6 +5850,18 @@ QT_WARNING_POP
 		map->setFloating(true);
 		QTRY_VERIFY(map->isFloating());
 		QVERIFY(map->isVisible());
+
+		// A click in it gives it the keyboard, for scrolling and not for typing
+		auto* mapEditor = map->findChild<ScintillaEditBase*>();
+		const QPoint inMap(10, 5);
+		QWidget* zone = map->widget()->childAt(inMap);
+		QVERIFY(zone && zone != mapEditor && !mapEditor->isAncestorOf(zone));
+		QTest::mouseClick(zone, Qt::LeftButton, Qt::NoModifier, inMap);
+		QCOMPARE(map->focusWidget(), zone);
+		const QByteArray content = textOf(mapEditor);
+		QTest::keyClick(zone, Qt::Key_X);
+		QCOMPARE(textOf(mapEditor), content);
+
 		map->setFloating(false);
 		QTRY_VERIFY(!map->isFloating());
 		QVERIFY(map->isVisible());
