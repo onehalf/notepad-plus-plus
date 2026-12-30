@@ -143,6 +143,9 @@ public :
 protected:
 	virtual void applySettings();
 	void applyTabColours();
+	void applyTabFont();
+
+	bool _hasLargeFont = false;
 
 	POINT _draggingPoint{}; // coordinate of Screen
 

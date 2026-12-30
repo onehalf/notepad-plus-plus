@@ -20,6 +20,8 @@
 #include "NppResources.h"
 #include "NppDarkMode.h"
 
+#include <QFont>
+#include <QFontInfo>
 #include <QPalette>
 #include <QWheelEvent>
 #include <QToolButton>
@@ -339,6 +341,18 @@ namespace
 			}
 		}
 
+		// Tabs that are not reduced are higher
+		QSize tabSizeHint(int index) const override
+		{
+			QSize size = QTabBar::tabSizeHint(index);
+			if ((NppParameters::getInstance().getNppGUI()._tabStatus & TAB_REDUCE) == 0)
+			{
+				const bool isVertical = (shape() == QTabBar::RoundedWest || shape() == QTabBar::RoundedEast);
+				(isVertical ? size.rwidth() : size.rheight()) += g_TabHeightLarge - g_TabHeight;
+			}
+			return size;
+		}
+
 		void tabInserted(int index) override
 		{
 			QTabBar::tabInserted(index);
@@ -601,8 +615,28 @@ void TabBarPlus::applySettings()
 	// QTabBar keeps a fixed height in both shapes. Upright that would be the length of all tabs, and the window would grow with it.
 	tabs()->setSizePolicy(isVertical ? QSizePolicy::Fixed : QSizePolicy::Preferred, isVertical ? QSizePolicy::Preferred : QSizePolicy::Fixed);
 	applyTabColours();
+	applyTabFont();
 	if (auto* bar = dynamic_cast<DocumentTabBar*>(tabs()))
 		bar->syncButtons();
+}
+
+// Tabs that are not reduced have a bold font, 2 points larger than that of the dialogs
+void TabBarPlus::applyTabFont()
+{
+	const bool isLarge = (NppParameters::getInstance().getNppGUI()._tabStatus & TAB_REDUCE) == 0;
+	if (isLarge == _hasLargeFont)
+		return;
+
+	_hasLargeFont = isLarge;
+	QFont font; // without a change of its own it is the application's
+	if (isLarge)
+	{
+		const int dialogSize = NppParameters::getInstance().getDlgFontSize(); // 0 is the default
+		font = QApplication::font(tabs());
+		font.setBold(true);
+		font.setPointSizeF((dialogSize > 0 ? dialogSize : QFontInfo(font).pointSizeF()) + 2);
+	}
+	tabs()->setFont(font);
 }
 
 void TabBarPlus::applyTabColours()

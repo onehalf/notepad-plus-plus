@@ -6169,6 +6169,42 @@ QT_WARNING_POP
 		QVERIFY(!_sub->isVisible());
 	}
 
+	// Preferences > Tab Bar > Reduce: without it the tabs are higher and have a larger, bold font
+	void tabsNotReducedAreLarger()
+	{
+		openWithContent(QStringLiteral("reduceA.txt"), "a\n");
+		openWithContent(QStringLiteral("reduceB.txt"), "b\n");
+		NppGUI& gui = NppParameters::getInstance().getNppGUI();
+		const int status = gui._tabStatus;
+		const auto setReduced = [this, &gui](bool isReduced)
+		{
+			gui._tabStatus = isReduced ? (gui._tabStatus | TAB_REDUCE) : (gui._tabStatus & ~TAB_REDUCE);
+			::SendMessage(mainWindow(), NPPM_INTERNAL_REDUCETABBAR, 0, 0);
+			QTest::qWait(50);
+		};
+		const auto restore = qScopeGuard([&setReduced, status]() { setReduced(status & TAB_REDUCE); });
+
+		setReduced(true);
+		const QTabBar* bar = currentTabBar();
+		QVERIFY(bar);
+		const QFont small = bar->font();
+		const int height = bar->height();
+		QVERIFY(!small.bold());
+
+		setReduced(false);
+		if (const QString dir = qEnvironmentVariable("NPP_TEST_APP_DIR"); !dir.isEmpty())
+			mainWindow()->grab().save(dir + QStringLiteral("/large-tabs.png"));
+		QVERIFY(bar->font().bold());
+		QVERIFY(bar->font().pointSizeF() > small.pointSizeF());
+		QVERIFY(bar->height() > height);
+		QCOMPARE(bar->height(), bar->sizeHint().height());
+		QCOMPARE(currentEditor()->geometry().top(), bar->height());
+
+		setReduced(true);
+		QCOMPARE(bar->font(), small);
+		QCOMPARE(bar->height(), height);
+	}
+
 	void splitterBetweenViews()
 	{
 		openWithContent(QStringLiteral("splitA.txt"), "a\n");
