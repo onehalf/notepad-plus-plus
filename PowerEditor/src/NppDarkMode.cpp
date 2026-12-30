@@ -18,7 +18,9 @@
 
 #include <QApplication>
 #include <QColor>
+#include <QCloseEvent>
 #include <QFile>
+#include <QKeyEvent>
 #include <QMessageBox>
 #include <QPalette>
 #include <QProxyStyle>
@@ -745,9 +747,35 @@ namespace NppDarkMode
 		return calculatePerceivedLightness(NppParameters::getInstance().getCurrentDefaultBgColor()) < (50.0 - middleGrayRange);
 	}
 
+	// Without a Cancel button Windows ignores Escape and turns the close button off: the question has to be answered.
+	// QMessageBox takes both as "No".
+	class MessageBox : public QMessageBox
+	{
+	public:
+		using QMessageBox::QMessageBox;
+		bool _mustAnswer = false;
+
+	protected:
+		void keyPressEvent(QKeyEvent* e) override
+		{
+			if (_mustAnswer && e->matches(QKeySequence::Cancel))
+				e->accept();
+			else
+				QMessageBox::keyPressEvent(e);
+		}
+
+		void closeEvent(QCloseEvent* e) override
+		{
+			if (_mustAnswer)
+				e->ignore();
+			else
+				QMessageBox::closeEvent(e);
+		}
+	};
+
 	int darkMessageBoxW(HWND hWnd, LPCWSTR lpText, LPCWSTR lpCaption, UINT uType)
 	{
-		QMessageBox box(hWnd);
+		MessageBox box(hWnd);
 		box.setWindowTitle(QString::fromWCharArray(lpCaption ? lpCaption : L""));
 		box.setText(QString::fromWCharArray(lpText ? lpText : L""));
 
@@ -775,6 +803,8 @@ namespace NppDarkMode
 		for (const auto b : defaultOrder)
 			buttons |= b;
 		box.setStandardButtons(buttons);
+		box._mustAnswer = (uType & MB_TYPEMASK) == MB_YESNO || (uType & MB_TYPEMASK) == MB_ABORTRETRYIGNORE;
+		box.setWindowFlag(Qt::WindowCloseButtonHint, !box._mustAnswer);
 
 		const int defaultIndex = (uType & MB_DEFBUTTON3) == MB_DEFBUTTON3 ? 2 : ((uType & MB_DEFBUTTON2) ? 1 : 0);
 		if (defaultOrder[defaultIndex] != QMessageBox::NoButton)

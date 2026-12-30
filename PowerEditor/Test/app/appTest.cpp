@@ -1534,6 +1534,40 @@ private slots:
 		gui._fileAutoDetection = detection;
 	}
 
+	// A question that has to be answered can't be escaped: for a deleted file that would mean "No", and close the document
+	void questionsWithoutCancelIgnoreEscape()
+	{
+		// Escape and the window manager's close request, then the last button. Returns what the box answered; -1 if it was gone before
+		const auto ask = [](UINT type, QMessageBox::StandardButton button)
+		{
+			bool isEarly = true;
+			QTimer::singleShot(50, qApp, [&]()
+			{
+				auto* box = qobject_cast<QMessageBox*>(QApplication::activeModalWidget());
+				QTest::keyClick(box, Qt::Key_Escape);
+				if (box->isVisible())
+					QTest::keyClick(box->focusWidget() ? box->focusWidget() : box, Qt::Key_Escape);
+				if (box->isVisible())
+					box->close();
+				isEarly = !box->isVisible();
+				if (!isEarly)
+					box->button(button)->click();
+			});
+			const int answer = NppDarkMode::darkMessageBoxW(nullptr, L"Question", L"Title", type);
+			return isEarly ? -1 : answer;
+		};
+		QCOMPARE(ask(MB_YESNO, QMessageBox::Yes), int(IDYES));
+		QCOMPARE(ask(MB_YESNO, QMessageBox::No), int(IDNO));
+		QCOMPARE(ask(MB_ABORTRETRYIGNORE, QMessageBox::Ignore), int(IDIGNORE));
+
+		// The others have a button for it
+		for (const UINT type : {MB_OK, MB_OKCANCEL, MB_YESNOCANCEL, MB_RETRYCANCEL})
+		{
+			QTimer::singleShot(50, qApp, []() { QTest::keyClick(QApplication::activeModalWidget(), Qt::Key_Escape); });
+			QCOMPARE(NppDarkMode::darkMessageBoxW(nullptr, L"Question", L"Title", type), int(type == MB_OK ? IDOK : IDCANCEL));
+		}
+	}
+
 	// A file deleted by others and kept in the editor has nowhere else to be, so it gets a snapshot without being modified
 	void keptDeletedFileIsBackedUp()
 	{
