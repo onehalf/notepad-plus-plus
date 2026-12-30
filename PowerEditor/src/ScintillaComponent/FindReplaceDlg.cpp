@@ -474,7 +474,8 @@ void FindReplaceDlg::create([[maybe_unused]] int dialogID, bool isRTL, [[maybe_u
 	_tab.insertAtEnd(L"Find in Projects");
 	_tab.insertAtEnd(L"Mark");
 	_ui->mainLayout->insertWidget(0, _tab.getHSelf());
-	QObject::connect(_tab.tabs(), &QTabBar::tabBarClicked, _hSelf, [this](int index)
+	// Not tabBarClicked: the arrow keys change the tab as well, and a click on the current one does nothing
+	QObject::connect(_tab.tabs(), &QTabBar::currentChanged, _hSelf, [this](int index)
 	{
 		if (index != -1)
 			doDialog(static_cast<DIALOG_TYPE>(index));
