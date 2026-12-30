@@ -5844,6 +5844,36 @@ QT_WARNING_POP
 		command(IDM_VIEW_DOC_MAP);
 	}
 
+	// Escape in a docked panel does not hide it, which would also leave its menu item checked
+	void escapeKeepsPanels()
+	{
+		openWithContent(QStringLiteral("escape.txt"), "one\n");
+		for (const int cmd : { IDM_EDIT_CHAR_PANEL, IDM_EDIT_CLIPBOARDHISTORY_PANEL, IDM_VIEW_PROJECT_PANEL_1, IDM_VIEW_FILEBROWSER, IDM_VIEW_DOC_MAP })
+		{
+			const auto shownPanels = [this]()
+			{
+				QList<QDialog*> panels;
+				const QList<QDockWidget*> docks = mainWindow()->findChildren<QDockWidget*>();
+				for (const QDockWidget* dock : docks)
+				{
+					auto* panel = qobject_cast<QDialog*>(dock->widget());
+					if (panel && panel->isVisible())
+						panels << panel;
+				}
+				return panels;
+			};
+			const QList<QDialog*> before = shownPanels();
+			command(cmd);
+			QList<QDialog*> opened = shownPanels();
+			opened.removeIf([&before](QDialog* panel) { return before.contains(panel); });
+			QVERIFY2(opened.size() == 1, qPrintable(QString::number(cmd)));
+			QTest::keyClick(opened[0], Qt::Key_Escape);
+			QVERIFY2(opened[0]->isVisible(), qPrintable(QString::number(cmd)));
+			command(cmd);
+			QTRY_VERIFY2(!opened[0]->isVisible(), qPrintable(QString::number(cmd)));
+		}
+	}
+
 	// One message of Breeze and Wayland stays out of the console, and all the others get through
 	void messageFilter()
 	{

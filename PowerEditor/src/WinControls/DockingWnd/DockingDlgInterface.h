@@ -107,6 +107,9 @@ public:
 	}
 
 protected :
+	// Escape leaves a panel open, as on Windows. Its dock has the close button.
+	void onCancel() override {}
+
 	int	_dlgID = -1;
 	int _iDockedPos = 0;
 	std::wstring _moduleName;
