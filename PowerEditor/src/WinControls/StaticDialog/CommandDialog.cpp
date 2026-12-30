@@ -19,6 +19,7 @@
 #include <QAbstractButton>
 #include <QComboBox>
 #include <QEvent>
+#include <QFocusEvent>
 #include <QHBoxLayout>
 #include <QLayout>
 #include <QLineEdit>
@@ -35,22 +36,26 @@
 
 namespace
 {
-	// Calls back when one of the page's edit fields gets the focus
+	// Calls back when one of the page's edit fields gets the focus, and when it loses it with a text its validator doesn't
+	// accept, such as an empty number field: editingFinished isn't emitted then
 	class EditFocus : public QObject
 	{
 	public:
-		EditFocus(QObject* parent, std::function<void(QObject*)> onFocus) : QObject(parent), _onFocus(std::move(onFocus)) {}
+		EditFocus(QLineEdit* edit, std::function<void(UINT)> onFocus) : QObject(edit), _edit(edit), _onFocus(std::move(onFocus)) {}
 
 	protected:
 		bool eventFilter(QObject* watched, QEvent* event) override
 		{
 			if (event->type() == QEvent::FocusIn)
-				_onFocus(watched);
+				_onFocus(EN_SETFOCUS);
+			else if (event->type() == QEvent::FocusOut && static_cast<QFocusEvent*>(event)->reason() != Qt::PopupFocusReason && !_edit->hasAcceptableInput())
+				_onFocus(EN_KILLFOCUS);
 			return QObject::eventFilter(watched, event);
 		}
 
 	private:
-		std::function<void(QObject*)> _onFocus;
+		QLineEdit* _edit = nullptr;
+		std::function<void(UINT)> _onFocus;
 	};
 }
 
@@ -80,7 +85,7 @@ void CommandDialog::connectControls()
 		{
 			QObject::connect(edit, &QLineEdit::textChanged, _hSelf, [onChange, edit]() { onChange(edit, EN_CHANGE); });
 			QObject::connect(edit, &QLineEdit::editingFinished, _hSelf, [onChange, edit]() { onChange(edit, EN_KILLFOCUS); });
-			edit->installEventFilter(new EditFocus(edit, [onChange, edit](QObject*) { onChange(edit, EN_SETFOCUS); }));
+			edit->installEventFilter(new EditFocus(edit, [onChange, edit](UINT code) { onChange(edit, code); }));
 		}
 		else if (auto* text = qobject_cast<QPlainTextEdit*>(control))
 		{

@@ -179,10 +179,13 @@ static constexpr int encodings[]{
 
 namespace
 {
-	// The edit fields that only take a number
-	constexpr int numberEdits[] = {
-		IDC_BACKUPDIR_RESTORESESSION_EDIT, IDC_EDIT_CUSTOMIZELENGTHVAL, IDC_EDIT_MAXNBFILEVAL, IDC_EDIT_MB, IDC_EDIT_ML, IDC_EDIT_MR, IDC_EDIT_MT,
-		IDC_EDIT_PERFORMANCE_FILESIZE, IDC_EDIT_TABCOMPACTLABELLEN, IDC_EDIT_TABSIZEVAL, IDC_FILLFINDWHAT_THRESHOLD_EDIT, IDC_INSELECTION_THRESHOLD_EDIT
+	// The edit fields that only take a number, and the highest one that can be typed. In the original the fields are only as
+	// wide as that, and take no more digits than fit.
+	constexpr struct { int _id; int _max; } numberEdits[] = {
+		{IDC_BACKUPDIR_RESTORESESSION_EDIT, 999}, {IDC_EDIT_CUSTOMIZELENGTHVAL, 999}, {IDC_EDIT_MAXNBFILEVAL, 99},
+		{IDC_EDIT_MB, 99}, {IDC_EDIT_ML, 99}, {IDC_EDIT_MR, 99}, {IDC_EDIT_MT, 99},
+		{IDC_EDIT_PERFORMANCE_FILESIZE, 9999}, {IDC_EDIT_TABCOMPACTLABELLEN, 999}, {IDC_EDIT_TABSIZEVAL, 99},
+		{IDC_FILLFINDWHAT_THRESHOLD_EDIT, 9999}, {IDC_INSELECTION_THRESHOLD_EDIT, 9999}
 	};
 
 	COLORREF windowFaceColour(const QWidget* widget)
@@ -201,11 +204,11 @@ void PreferenceSubDlg::createPage(HINSTANCE hInst, HWND dialog, QStackedWidget* 
 	page->setParent(pages, Qt::Widget);
 	pages->addWidget(page);
 
-	for (int id : numberEdits)
+	for (const auto& [id, max] : numberEdits)
 	{
 		if (auto* edit = qobject_cast<QLineEdit*>(dlgItem(id)))
 		{
-			edit->setValidator(new QIntValidator(0, 999999999, edit));
+			edit->setValidator(new QIntValidator(0, max, edit));
 			edit->setMaximumWidth(80);
 		}
 	}

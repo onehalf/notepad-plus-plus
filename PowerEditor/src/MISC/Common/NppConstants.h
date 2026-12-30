@@ -342,9 +342,9 @@ inline constexpr int NB_MAX_EXTERNAL_LANG = 30;
 inline constexpr int NB_MAX_IMPORTED_UDL = 50;
 
 inline constexpr int NB_DEFAULT_LRF_CUSTOMLENGTH = 100;
-inline constexpr int NB_MAX_LRF_CUSTOMLENGTH = MAX_PATH - 1;
+inline constexpr int NB_MAX_LRF_CUSTOMLENGTH = 259; // as the Preferences say; MAX_PATH is longer here
 
-inline constexpr int NB_MAX_TAB_COMPACT_LABEL_LEN = MAX_PATH - 3; // -3 for the possible ending ellipsis (...)
+inline constexpr int NB_MAX_TAB_COMPACT_LABEL_LEN = 257; // as the Preferences say; MAX_PATH is longer here
 
 inline constexpr int MAX_EXTERNAL_LEXER_NAME_LEN = 128;
 
