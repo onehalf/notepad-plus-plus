@@ -19,6 +19,7 @@
 
 #include <QAbstractButton>
 #include <QApplication>
+#include <QButtonGroup>
 #include <QCloseEvent>
 #include <QComboBox>
 #include <QDialog>
@@ -257,5 +258,14 @@ bool StaticDialog::isCheckedOrNot(int checkControlID) const
 void StaticDialog::setChecked(int checkControlID, bool checkOrNot) const
 {
 	if (QAbstractButton* b = button(checkControlID))
+	{
+		// An exclusive group refuses to uncheck its checked button
+		QButtonGroup* group = checkOrNot ? nullptr : b->group();
+		const bool isExclusive = group && group->exclusive();
+		if (isExclusive)
+			group->setExclusive(false);
 		b->setChecked(checkOrNot);
+		if (isExclusive)
+			group->setExclusive(true);
+	}
 }
