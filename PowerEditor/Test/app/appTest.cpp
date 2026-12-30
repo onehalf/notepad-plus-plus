@@ -3,6 +3,7 @@
 // Set NPP_TEST_APP_DIR=dir to save screenshots there.
 
 #include <QAbstractButton>
+#include <QAbstractItemView>
 #include <QAction>
 #include <QApplication>
 #include <QClipboard>
@@ -5749,6 +5750,175 @@ QT_WARNING_POP
 		gui._tabStatus = status;
 		QVERIFY2(wrongPixels.isEmpty(), qPrintable(wrongPixels.join(u' ') + QStringLiteral(" instead of ") + background.name()));
 		gui._tabStatus = status;
+	}
+
+	// Off the bar a dragged tab keeps its place, wherever the pointer goes
+	void tabDraggedOffTheBarKeepsItsPlace()
+	{
+		for (const char* name : { "offA.txt", "offB.txt", "offC.txt" })
+			openWithContent(QString::fromLatin1(name), "x\n");
+		QTabBar* bar = currentTabBar();
+		QVERIFY(bar);
+		NppGUI& gui = NppParameters::getInstance().getNppGUI();
+		const int status = gui._tabStatus;
+		const auto restore = qScopeGuard([&gui, status]() { gui._tabStatus = status; });
+		gui._tabStatus |= TAB_DRAGNDROP;
+
+		const auto titles = [bar]()
+		{
+			QStringList all;
+			for (int i = 0; i < bar->count(); ++i)
+				all << bar->tabText(i);
+			return all;
+		};
+		const QStringList before = titles();
+		QPoint now = bar->tabRect(bar->currentIndex()).center();
+		QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, now);
+		now.ry() = -20; // over the toolbar, where a drop does nothing
+		for (int i = 0; i < 20; ++i)
+		{
+			now.rx() -= 12;
+			QTest::mouseMove(bar, now);
+			QCoreApplication::processEvents();
+		}
+		QTest::mouseRelease(bar, Qt::LeftButton, Qt::NoModifier, now);
+		QTest::qWait(300);
+		QCOMPARE(titles(), before);
+	}
+
+	void pinningActivatesTheTab()
+	{
+		for (const char* name : { "pinnedA.txt", "pinnedB.txt", "pinnedC.txt" })
+			openWithContent(QString::fromLatin1(name), "x\n");
+		QTabBar* bar = currentTabBar();
+		QVERIFY(bar);
+		const auto pin = [bar](const QString& name)
+		{
+			auto* button = qobject_cast<QAbstractButton*>(bar->tabButton(tabIndexIn(bar, name), QTabBar::LeftSide));
+			QVERIFY(button);
+			button->click();
+		};
+		pin(QStringLiteral("pinnedB.txt"));
+		QVERIFY(currentPath().endsWith(QStringLiteral("pinnedB.txt")));
+		QCOMPARE(bar->tabText(bar->currentIndex()), QStringLiteral("pinnedB.txt"));
+		QVERIFY(currentBuffer()->isPinned());
+
+		bar->setCurrentIndex(tabIndexIn(bar, QStringLiteral("pinnedA.txt")));
+		pin(QStringLiteral("pinnedB.txt"));
+		QVERIFY(currentPath().endsWith(QStringLiteral("pinnedB.txt")));
+		QVERIFY(!currentBuffer()->isPinned());
+	}
+
+	// A panel gets the keyboard when it opens, except for the Document Map
+	void openedPanelTakesTheKeyboard()
+	{
+		openWithContent(QStringLiteral("focus.c"), "int first(int a)\n{\n\treturn a;\n}\n");
+		mainWindow()->activateWindow();
+		for (const int cmd : { IDM_EDIT_CHAR_PANEL, IDM_EDIT_CLIPBOARDHISTORY_PANEL, IDM_VIEW_PROJECT_PANEL_1, IDM_VIEW_FILEBROWSER, IDM_VIEW_DOCLIST, IDM_VIEW_FUNC_LIST, IDM_VIEW_DOC_MAP })
+		{
+			currentEditor()->setFocus();
+			command(cmd);
+			QWidget* focused = mainWindow()->focusWidget();
+			if (cmd == IDM_VIEW_DOC_MAP)
+				QVERIFY(focused == currentEditor());
+			else
+				QVERIFY2(qobject_cast<QAbstractItemView*>(focused), qPrintable(QString::number(cmd)));
+
+			if (cmd == IDM_VIEW_FUNC_LIST)
+			{
+				// Tab goes to the search field and back
+				QTest::keyClick(focused, Qt::Key_Tab);
+				QWidget* search = mainWindow()->focusWidget();
+				QVERIFY(qobject_cast<QLineEdit*>(search));
+				QTest::keyClick(search, Qt::Key_Tab);
+				QVERIFY(mainWindow()->focusWidget() == focused);
+
+				// Its own command brings the keyboard back
+				currentEditor()->setFocus();
+				command(IDM_VIEW_SWITCHTO_FUNC_LIST);
+				QVERIFY(mainWindow()->focusWidget() == focused);
+			}
+			command(cmd);
+		}
+	}
+
+	void documentListMouse()
+	{
+		for (const char* name : { "listA.txt", "listB.txt", "listC.txt" })
+			openWithContent(QString::fromLatin1(name), "x\n");
+		command(IDM_VIEW_DOCLIST);
+		const auto closeList = qScopeGuard([this]() { command(IDM_VIEW_DOCLIST); });
+		auto* list = qobject_cast<QTreeWidget*>(mainWindow()->focusWidget());
+		QVERIFY(list);
+		const auto pointOf = [list](const QString& name)
+		{
+			for (int i = 0; i < list->topLevelItemCount(); ++i)
+			{
+				QTreeWidgetItem* item = list->topLevelItem(i);
+				if (item->toolTip(0).endsWith(name))
+				{
+					list->scrollToItem(item);
+					return list->visualItemRect(item).center();
+				}
+			}
+			return QPoint(-1, -1);
+		};
+
+		// The middle button closes a document, and the row of the active one stays selected
+		QTest::mouseClick(list->viewport(), Qt::MiddleButton, Qt::NoModifier, pointOf(QStringLiteral("listB.txt")));
+		QCOMPARE(pointOf(QStringLiteral("listB.txt")), QPoint(-1, -1));
+		QCOMPARE(list->selectedItems().size(), 1);
+		QVERIFY(list->selectedItems()[0]->toolTip(0).endsWith(QStringLiteral("listC.txt")));
+		QTest::mouseClick(list->viewport(), Qt::MiddleButton, Qt::NoModifier, pointOf(QStringLiteral("listC.txt")));
+		QCOMPARE(list->selectedItems().size(), 1);
+		QCOMPARE(list->selectedItems()[0]->toolTip(0), currentPath());
+
+		// A double click goes on to the text
+		list->setFocus();
+		const QPoint point = pointOf(QStringLiteral("listA.txt"));
+		QTest::mouseClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+		QTest::mouseDClick(list->viewport(), Qt::LeftButton, Qt::NoModifier, point);
+		QVERIFY(currentPath().endsWith(QStringLiteral("listA.txt")));
+		QVERIFY(mainWindow()->focusWidget() == currentEditor());
+	}
+
+	void shiftWheelStopsAtTheLongestLine()
+	{
+		openWithContent(QStringLiteral("wide.txt"), "short\n");
+		QWidget* editor = currentEditor();
+		const auto sci = [](QWidget* view, UINT message, WPARAM wParam = 0, LPARAM lParam = 0) { return ::SendMessage(view, message, wParam, lParam); };
+		const auto wheel = [editor](int delta)
+		{
+			const QPointF point(200, 5);
+			QWheelEvent event(point, editor->mapToGlobal(point), QPoint(), QPoint(0, delta), Qt::NoButton, Qt::ShiftModifier, Qt::NoScrollPhase, false);
+			QApplication::sendEvent(qobject_cast<QAbstractScrollArea*>(editor)->viewport(), &event);
+			QCoreApplication::processEvents();
+		};
+		sci(editor, SCI_SETSCROLLWIDTH, 1);
+		editor->grab(); // the scroll bars follow when it paints
+		wheel(-120);
+		QCOMPARE(sci(editor, SCI_GETXOFFSET), LRESULT{0});
+		sci(editor, SCI_SETSCROLLWIDTH, 5000);
+		editor->grab();
+		wheel(-120);
+		QVERIFY(sci(editor, SCI_GETXOFFSET) > 0);
+		wheel(120);
+		QCOMPARE(sci(editor, SCI_GETXOFFSET), LRESULT{0});
+	}
+
+	void shiftF10OpensTheContextMenu()
+	{
+		openWithContent(QStringLiteral("menukey.txt"), "x\n");
+		bool isOpen = false;
+		QTimer::singleShot(200, this, [&isOpen]()
+		{
+			QWidget* popup = QApplication::activePopupWidget();
+			isOpen = qobject_cast<QMenu*>(popup) != nullptr;
+			if (popup)
+				popup->close();
+		});
+		QTest::keyClick(currentEditor(), Qt::Key_F10, Qt::ShiftModifier);
+		QTRY_VERIFY(isOpen);
 	}
 
 	void tabBarWheel()

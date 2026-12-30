@@ -86,6 +86,18 @@ void VerticalFileSwitcher::create(DockedWidgetData* data, bool isRTL)
 			activateDoc(bufferID, view);
 	});
 
+	// The first click has activated the document, the second one goes on to its text
+	QObject::connect(list, &QTreeWidget::itemDoubleClicked, _hSelf, [this](QTreeWidgetItem* item)
+	{
+		if (QApplication::keyboardModifiers() & (Qt::ControlModifier | Qt::ShiftModifier))
+			return;
+
+		BufferID bufferID = nullptr;
+		int view = 0;
+		if (VerticalFileSwitcherListView::infoOf(item, bufferID, view))
+			activateDoc(bufferID, view, true);
+	});
+
 	for (const int key : { Qt::Key_Return, Qt::Key_Enter })
 	{
 		auto* shortcut = new QShortcut(QKeySequence(key), list);
@@ -141,6 +153,11 @@ void VerticalFileSwitcher::onDockingNotify(const NMHDR& notification)
 bool VerticalFileSwitcher::handleViewportEvent(QEvent* event)
 {
 	QTreeWidget* list = _fileListView.tree();
+
+	// The middle button closes a document without selecting its row, or no row would be selected afterwards
+	if ((event->type() == QEvent::MouseButtonPress || event->type() == QEvent::MouseButtonDblClick)
+		&& static_cast<QMouseEvent*>(event)->button() == Qt::MiddleButton)
+		return true;
 
 	if (event->type() == QEvent::MouseButtonRelease)
 	{
@@ -249,12 +266,12 @@ void VerticalFileSwitcher::display(bool toShow) const
 	_fileListView.ensureVisibleCurrentItem();	// without this call the current item may stay above visible area after the panel was hidden
 }
 
-void VerticalFileSwitcher::activateDoc(BufferID bufferID, int view) const
+void VerticalFileSwitcher::activateDoc(BufferID bufferID, int view, bool toFocusText) const
 {
 	auto currentView = ::SendMessage(_hParent, NPPM_GETCURRENTVIEW, 0, 0);
 	BufferID currentBufID = reinterpret_cast<BufferID>(::SendMessage(_hParent, NPPM_GETCURRENTBUFFERID, 0, 0));
 
-	if (bufferID == currentBufID && view == currentView)
+	if (bufferID == currentBufID && view == currentView && !toFocusText)
 		return;
 
 	int docPosInfo = static_cast<int32_t>(::SendMessage(_hParent, NPPM_GETPOSFROMBUFFERID, reinterpret_cast<WPARAM>(bufferID), view));

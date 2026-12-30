@@ -127,7 +127,8 @@ namespace
 			if (event->button() == Qt::LeftButton)
 			{
 				_pressedTab = tab;
-				_owner->notify(NM_CLICK, tab);
+				if (tab != -1) // a click beside the tabs does not change the view
+					_owner->notify(NM_CLICK, tab);
 			}
 			QTabBar::mousePressEvent(event);
 			if (event->button() == Qt::LeftButton)
@@ -185,6 +186,13 @@ namespace
 				_hoveredTab = hovered;
 				syncButtons();
 			}
+
+			// Off the bar the tab is on its way to another place, so moving sideways there does not change the order
+			const QPoint pointer = event->position().toPoint();
+			const bool isVertical = (shape() == QTabBar::RoundedWest || shape() == QTabBar::RoundedEast);
+			const bool isOffBar = isVertical ? (pointer.x() < 0 || pointer.x() >= width()) : (pointer.y() < 0 || pointer.y() >= height());
+			if (_isDragging && isOffBar)
+				return;
 
 			// The dragged tab follows the pointer only as far as its group goes
 			QPointF position = event->position();
@@ -273,7 +281,10 @@ namespace
 
 			const int tab = tabAt(event->position().toPoint());
 			if (tab == -1)
+			{
+				_owner->notify(NM_CLICK, tab); // the new document goes into this view
 				::SendMessage(_owner->getHParent(), WM_COMMAND, IDM_FILE_NEW, 0);
+			}
 			else if (NppParameters::getInstance().getNppGUI()._tabStatus & TAB_DBCLK2CLOSE)
 				_owner->notify(TCN_TABDELETE, tab);
 		}

@@ -53,7 +53,7 @@ public:
 	}
 
 	//Activate document in scintilla by using the internal index
-	void activateDoc(BufferID bufferID, int view) const;
+	void activateDoc(BufferID bufferID, int view, bool toFocusText = false) const;
 
 	void closeDoc(BufferID bufferID) const;
 

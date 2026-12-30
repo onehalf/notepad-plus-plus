@@ -22,6 +22,7 @@
 #include <QIcon>
 #include <QMainWindow>
 #include <QShowEvent>
+#include <QAbstractItemView>
 #include <QTabBar>
 
 #include <QTimer>
@@ -96,6 +97,33 @@ namespace
 		if ((data.uMask & DWS_ADDINFO) && data.pszAddInfo && data.pszAddInfo[0])
 			title += QStringLiteral(" - ") + QString::fromWCharArray(data.pszAddInfo);
 		return title;
+	}
+
+	// As on Windows, a panel gets the keyboard when it is opened: its list, or else the first control that takes it.
+	// The Document Map has none, so the text keeps it.
+	void focusPanel(const QWidget* client)
+	{
+		const auto takesFocus = [client](const QWidget* control)
+		{
+			return control->isVisibleTo(client) && control->isEnabled() && (control->focusPolicy() & Qt::TabFocus);
+		};
+		const QList<QAbstractItemView*> lists = client->findChildren<QAbstractItemView*>();
+		for (QAbstractItemView* list : lists)
+		{
+			if (takesFocus(list))
+			{
+				list->setFocus();
+				return;
+			}
+		}
+		for (QWidget* control = client->nextInFocusChain(); control && control != client; control = control->nextInFocusChain())
+		{
+			if (client->isAncestorOf(control) && takesFocus(control))
+			{
+				control->setFocus();
+				return;
+			}
+		}
 	}
 }
 
@@ -376,7 +404,10 @@ void DockingManager::showDockableDlg(HWND hDlg, bool view)
 	{
 		panel->_dock->setVisible(view);
 		if (view)
+		{
 			panel->_dock->raise();
+			focusPanel(hDlg);
+		}
 	}
 }
 

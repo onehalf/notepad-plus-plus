@@ -512,6 +512,7 @@ void FunctionListPanel::connectTree(TreeView& treeView)
 		shortcut->setContext(Qt::WidgetShortcut);
 		QObject::connect(shortcut, &QShortcut::activated, _hSelf, handler);
 	};
+	addKey(Qt::Key_Tab, [this]() { _hSearchEdit->setFocus(Qt::TabFocusReason); });
 	addKey(Qt::Key_Return, [this, pTree]() { onReturnKey(*pTree); });
 	addKey(Qt::Key_Enter, [this, pTree]() { onReturnKey(*pTree); });
 	addKey(Qt::Key_Escape, [this]()
@@ -660,6 +661,11 @@ void FunctionListPanel::create(DockedWidgetData* data, bool isRTL)
 
 	connectTree(_treeView);
 	connectTree(_treeViewSearchResult);
+
+	// Tab goes from the tree to the search field and back
+	auto* searchTab = new QShortcut(QKeySequence(Qt::Key_Tab), _hSearchEdit);
+	searchTab->setContext(Qt::WidgetShortcut);
+	QObject::connect(searchTab, &QShortcut::activated, _hSelf, [this]() { _pTreeView->tree()->setFocus(Qt::TabFocusReason); });
 
 	QObject::connect(_hSearchEdit, &QLineEdit::textChanged, _hSelf, [this]() { searchFuncAndSwitchView(); });
 	QObject::connect(_sortButton, &QToolButton::clicked, _hSelf, [this]() { sortOrUnsort(); });

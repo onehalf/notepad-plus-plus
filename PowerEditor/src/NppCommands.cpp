@@ -1021,7 +1021,7 @@ void Notepad_plus::command(int id)
 		{
 			if (_pDocumentListPanel && _pDocumentListPanel->isVisible())
 			{
-				_pDocumentListPanel->grabFocus();
+				_pDocumentListPanel->display(); // gives it the keyboard
 			}
 			else
 			{
@@ -1163,7 +1163,7 @@ void Notepad_plus::command(int id)
 		{
 			if (_pFuncList && _pFuncList->isVisible())
 			{
-				_pFuncList->grabFocus();
+				_pFuncList->display(); // gives it the keyboard
 			}
 			else
 			{

@@ -25,6 +25,7 @@
 #include <QKeyEvent>
 #include <QMimeData>
 #include <QMouseEvent>
+#include <QScrollBar>
 #include <QWheelEvent>
 
 #include "ScintillaEditBase.h"
@@ -733,10 +734,12 @@ bool ScintillaEditView::handleWheel(const QWheelEvent* event)
 		return true;
 	}
 
-	// Shift moves 3 columns at a time
+	// Shift moves 3 columns at a time, up to the end of the longest line
 	if (event->modifiers() & Qt::ShiftModifier)
 	{
-		execute(SCI_LINESCROLL, (delta < 0) ? 3 : -3, 0);
+		QScrollBar* bar = static_cast<ScintillaEditBase*>(_hSelf)->horizontalScrollBar();
+		if (!isWrap())
+			bar->setValue(bar->value() + ((delta < 0) ? 3 : -3) * bar->singleStep());
 		return true;
 	}
 	return false;

@@ -20,6 +20,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QCloseEvent>
+#include <QContextMenuEvent>
 #include <QDialog>
 #include <QDir>
 #include <QDragEnterEvent>
@@ -131,6 +132,34 @@ namespace
 				return false;
 			button->click();
 			return true;
+		}
+	};
+
+	// Shift+F10 opens the context menu, as the menu key does. Qt knows it only on Windows.
+	class ContextMenuKey : public QObject
+	{
+	public:
+		using QObject::QObject;
+
+	protected:
+		bool eventFilter(QObject* watched, QEvent* event) override
+		{
+			if (event->type() == QEvent::KeyPress && watched->isWidgetType() && !QApplication::activePopupWidget())
+			{
+				const auto* key = static_cast<QKeyEvent*>(event);
+				if (key->key() == Qt::Key_F10 && key->modifiers() == Qt::ShiftModifier)
+				{
+					if (!key->isAutoRepeat())
+					{
+						auto* widget = static_cast<QWidget*>(watched);
+						const QPoint position = widget->inputMethodQuery(Qt::ImCursorRectangle).toRect().center();
+						QContextMenuEvent menu(QContextMenuEvent::Keyboard, position, widget->mapToGlobal(position));
+						QApplication::sendEvent(widget, &menu);
+					}
+					return true;
+				}
+			}
+			return QObject::eventFilter(watched, event);
 		}
 	};
 
@@ -296,6 +325,7 @@ void Notepad_plus_Window::init(HINSTANCE hInst, HWND parent, const wchar_t *cmdL
 		mainWindow()->menuBar()->hide();
 	qApp->installEventFilter(new HiddenMenuKeys(mainWindow()));
 	qApp->installEventFilter(new DialogButtonKeys(mainWindow()));
+	qApp->installEventFilter(new ContextMenuKey(mainWindow()));
 
 	if (cmdLineParams->_isNoTab || (nppGUI._tabStatus & TAB_HIDE))
 	{
