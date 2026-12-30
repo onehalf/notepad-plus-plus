@@ -5875,6 +5875,53 @@ QT_WARNING_POP
 		QCOMPARE(titles(), before);
 	}
 
+	// The cursor tells what a drop would do: move, clone with Ctrl, nothing, or open a new window
+	void cursorOfADraggedTab()
+	{
+		for (const char* name : { "cursorA.txt", "cursorB.txt" })
+			openWithContent(QString::fromLatin1(name), "x\n");
+		QTabBar* bar = currentTabBar();
+		QVERIFY(bar);
+		NppGUI& gui = NppParameters::getInstance().getNppGUI();
+		const int status = gui._tabStatus;
+		const auto restore = qScopeGuard([&gui, status]() { gui._tabStatus = status; });
+		gui._tabStatus |= TAB_DRAGNDROP;
+		QVERIFY(!QApplication::overrideCursor());
+
+		const QPoint start = bar->tabRect(bar->currentIndex()).center();
+		const auto moveTo = [bar](const QPoint& position, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
+		{
+			QMouseEvent move(QEvent::MouseMove, position, bar->mapToGlobal(position), Qt::NoButton, Qt::LeftButton, modifiers);
+			QApplication::sendEvent(bar, &move);
+		};
+		const auto shows = [](const char* file, const QPoint& hotSpot)
+		{
+			const QCursor* cursor = QApplication::overrideCursor();
+			return cursor && cursor->hotSpot() == hotSpot && cursor->pixmap().toImage() == QPixmap(QStringLiteral(":/npp/cursors/") + QLatin1String(file)).toImage();
+		};
+		QVERIFY(!QPixmap(QStringLiteral(":/npp/cursors/drag.cur")).isNull());
+		const QPoint text = bar->mapFromGlobal(currentEditor()->mapToGlobal(currentEditor()->rect().center()));
+		const QPoint outside = bar->mapFromGlobal(mainWindow()->frameGeometry().bottomRight() + QPoint(30, 30));
+
+		QTest::mousePress(bar, Qt::LeftButton, Qt::NoModifier, start);
+		moveTo(start + QPoint(4, 0));
+		QVERIFY(!QApplication::overrideCursor());
+		moveTo(text);
+		QVERIFY(shows("drag.cur", QPoint(12, 11)));
+		moveTo(text, Qt::ControlModifier);
+		QVERIFY(shows("drag_plus.cur", QPoint(12, 11)));
+		moveTo(outside);
+		QVERIFY(shows("drag_out.cur", QPoint(1, 1)));
+		moveTo(start);
+		QVERIFY(!QApplication::overrideCursor());
+		const QPoint toolbar(start.x(), -20);
+		moveTo(toolbar);
+		QVERIFY(shows("drag_interdit.cur", QPoint(19, 11)));
+		QTest::mouseRelease(bar, Qt::LeftButton, Qt::NoModifier, toolbar);
+		QVERIFY(!QApplication::overrideCursor());
+		QTest::qWait(300);
+	}
+
 	void pinningActivatesTheTab()
 	{
 		for (const char* name : { "pinnedA.txt", "pinnedB.txt", "pinnedC.txt" })

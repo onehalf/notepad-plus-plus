@@ -20,6 +20,8 @@
 #include "NppResources.h"
 #include "NppDarkMode.h"
 
+#include <QCursor>
+#include <QFile>
 #include <QFont>
 #include <QFontInfo>
 #include <QPalette>
@@ -51,6 +53,21 @@ namespace
 	}
 
 	constexpr char individualColourProperty[] = "nppColourId";
+
+	// The cursor files keep the place that points, the hot spot, in the entry of the image, 10 bytes into the file
+	QCursor cursorFromResource(int id)
+	{
+		const char* path = nppImageResourcePath(id);
+		QFile file(QString::fromLatin1(path ? path : ""));
+		if (!path || !file.open(QIODevice::ReadOnly))
+			return QCursor(Qt::ArrowCursor);
+
+		const QByteArray header = file.read(14);
+		const QPixmap image(file.fileName());
+		if (header.size() < 14 || image.isNull())
+			return QCursor(Qt::ArrowCursor);
+		return QCursor(image, static_cast<unsigned char>(header[10]), static_cast<unsigned char>(header[12]));
+	}
 
 	// The button on a tab that pins its document. It finds out its tab when asked, as tabs move.
 	class PinButton final : public QAbstractButton
@@ -100,6 +117,11 @@ namespace
 	class DocumentTabBar final : public QTabBar
 	{
 	public:
+		~DocumentTabBar() override
+		{
+			showDragCursor(0);
+		}
+
 		DocumentTabBar(TabBarPlus* owner, QWidget* parent) : QTabBar(parent), _owner(owner)
 		{
 			setMouseTracking(true);
@@ -163,6 +185,7 @@ namespace
 			if (event->button() == Qt::LeftButton && _isDragging)
 			{
 				_isDragging = false;
+				showDragCursor(0); // before the drop, which can open a menu
 				_owner->setDragPoint(event->globalPosition().toPoint());
 				::SendMessage(_owner->getHParent(), NPPM_INTERNAL_DOCORDERCHANGED, 0, currentIndex());
 				const bool isOutside = !rect().contains(event->position().toPoint());
@@ -175,6 +198,8 @@ namespace
 		{
 			if ((event->buttons() & Qt::LeftButton) && _pressedTab != -1 && (NppParameters::getInstance().getNppGUI()._tabStatus & TAB_DRAGNDROP))
 				_isDragging = true;
+			if (_isDragging)
+				showDragCursor(dragCursorAt(event->globalPosition().toPoint(), event->modifiers()));
 
 			const int hovered = tabAt(event->position().toPoint());
 			if (hovered != _hoveredTab)
@@ -375,6 +400,33 @@ namespace
 		}
 
 	private:
+		// What a drop at this place would do, as a cursor resource. 0 is the normal cursor.
+		int dragCursorAt(const QPoint& globalPoint, Qt::KeyboardModifiers modifiers) const
+		{
+			if (rect().contains(mapFromGlobal(globalPoint))) // as for the drop
+				return 0;
+
+			for (const QWidget* widget = QApplication::widgetAt(globalPoint); widget; widget = widget->parentWidget())
+			{
+				if (widget->inherits("ScintillaEditBase") || qobject_cast<const QTabBar*>(widget))
+					return (modifiers & Qt::ControlModifier) ? IDC_DRAG_PLUS_TAB : IDC_DRAG_TAB;
+			}
+			return window()->frameGeometry().contains(globalPoint) ? IDC_DRAG_INTERDIT_TAB : IDC_DRAG_OUT_TAB;
+		}
+
+		// For the whole application, as the pointer is over other widgets and windows meanwhile
+		void showDragCursor(int id)
+		{
+			if (id == _dragCursor)
+				return;
+
+			if (_dragCursor != 0)
+				QApplication::restoreOverrideCursor();
+			_dragCursor = id;
+			if (id != 0)
+				QApplication::setOverrideCursor(cursorFromResource(id));
+		}
+
 		// Where the pointer can take the tab pressed at this position, with pinned and other tabs in the bar. Null is anywhere.
 		void setDragLimits(const QPointF& pressed)
 		{
@@ -482,6 +534,7 @@ namespace
 		int _middlePressedTab = -1;
 		int _hoveredTab = -1;
 		bool _isDragging = false;
+		int _dragCursor = 0;
 		QRectF _dragLimits;
 	};
 }
