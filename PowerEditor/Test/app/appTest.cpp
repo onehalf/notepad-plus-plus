@@ -7000,20 +7000,57 @@ QT_WARNING_POP
 		command(IDM_FILE_CLOSE);
 	}
 
-	// The Tab key goes from Replace with to the Highlight all box beside Find what
+	// The Tab key goes through the Find dialog in the order of the original's resource file: the buttons come
+	// before the transparency, and the button between the two text fields after both
 	void findDialogTabOrder()
 	{
-		command(IDM_SEARCH_REPLACE);
-		QWidget* dialog = findDialog();
-		QVERIFY(dialog);
-		QWidget* replaceWith = nppFindControl(dialog, IDREPLACEWITH);
-		QWidget* highlight = nppFindControl(dialog, IDC_HIGHLIGHT_MODE);
-		QVERIFY(replaceWith && highlight);
-		QWidget* next = replaceWith->nextInFocusChain();
-		while (next && next != highlight && (!next->isVisible() || !(next->focusPolicy() & Qt::TabFocus) || replaceWith->isAncestorOf(next)))
-			next = next->nextInFocusChain();
-		QCOMPARE(next, highlight);
-		dialog->hide();
+		const auto checkOrder = [this](int cmdID, const QList<int>& ids)
+		{
+			command(cmdID);
+			QWidget* dialog = findDialog();
+			QVERIFY(dialog);
+			QWidget* first = nppFindControl(dialog, ids.first());
+			QVERIFY(first);
+			QList<int> found{ ids.first() };
+			for (QWidget* next = first->nextInFocusChain(); next && next != first; next = next->nextInFocusChain())
+			{
+				const int id = next->property("nppId").toInt();
+				if (next->isVisible() && ids.contains(id))
+					found.append(id);
+			}
+			dialog->hide();
+			QCOMPARE(found, ids);
+		};
+		checkOrder(IDM_SEARCH_FIND, { IDFINDWHAT, IDC_HIGHLIGHT_MODE, IDWHOLEWORD, IDNORMAL, IDC_IN_SELECTION_CHECK, IDOK,
+			IDCCOUNTALL, IDC_FINDALL_CURRENTFILE, IDC_FINDALL_OPENEDFILES, IDCANCEL, IDC_TRANSPARENT_CHECK, IDC_PERCENTAGE_SLIDER });
+		checkOrder(IDM_SEARCH_REPLACE, { IDFINDWHAT, IDREPLACEWITH, IDC_HIGHLIGHT_MODE, IDD_FINDREPLACE_SWAP_BUTTON, IDWHOLEWORD,
+			IDOK, IDREPLACE, IDREPLACEALL, IDCANCEL, IDC_TRANSPARENT_CHECK, IDC_PERCENTAGE_SLIDER });
+	}
+
+	// The menu shows both keys of Undo and Redo
+	void menuShowsSecondKey()
+	{
+		const HMENU mainMenu = reinterpret_cast<HMENU>(::SendMessage(mainWindow(), NPPM_GETMENUHANDLE, NPPMAINMENU, 0));
+		const auto keysOf = [mainMenu](int cmdID)
+		{
+			return QString::fromStdWString(nppMenuCommandText(mainMenu, cmdID)).section(QLatin1Char('\t'), 1);
+		};
+		QCOMPARE(keysOf(IDM_EDIT_UNDO), QStringLiteral("Ctrl+Z / Alt+Backspace"));
+		QCOMPARE(keysOf(IDM_EDIT_REDO), QStringLiteral("Ctrl+Y / Ctrl+Shift+Z"));
+
+		// It follows a changed key, and with a single key the text has none of its own
+		NppParameters& nppParam = NppParameters::getInstance();
+		std::vector<ScintillaKeyMap>& maps = nppParam.getScintillaKeyList();
+		const auto undo = std::find_if(maps.begin(), maps.end(), [](const ScintillaKeyMap& map) { return map.getMenuCmdID() == IDM_EDIT_UNDO; });
+		QVERIFY(undo != maps.end());
+		const KeyCombo second = undo->getKeyComboByIndex(1);
+		undo->removeKeyComboByIndex(1);
+		nppParam.getScintillaAccelerator()->updateKeys();
+		const QString single = keysOf(IDM_EDIT_UNDO);
+		undo->addKeyCombo(second);
+		nppParam.getScintillaAccelerator()->updateKeys();
+		QCOMPARE(single, QString());
+		QCOMPARE(keysOf(IDM_EDIT_UNDO), QStringLiteral("Ctrl+Z / Alt+Backspace"));
 	}
 
 	// Lexilla 5.6.0: "_" separates digits in the languages that allow it while C++ keeps "'", and R colours the

@@ -461,8 +461,6 @@ void FindReplaceDlg::create([[maybe_unused]] int dialogID, bool isRTL, [[maybe_u
 	QDialog* dialog = createDialogWidget(isRTL);
 	_ui = std::make_unique<Ui::FindReplaceDlg>();
 	_ui->setupUi(dialog);
-	// The form has "Highlight all" beside Find what, while the Tab key reaches it after Replace with
-	QWidget::setTabOrder(_ui->replacewith, _ui->highlightMode);
 
 	setupControls();
 	fillFindHistory();

@@ -865,6 +865,56 @@
  </widget>
  <resources />
  <connections />
+ <tabstops>
+  <tabstop>findwhat</tabstop>
+  <tabstop>replacewith</tabstop>
+  <tabstop>highlightMode</tabstop>
+  <tabstop>findreplaceSwapButton</tabstop>
+  <tabstop>findinfilesFiltersCombo</tabstop>
+  <tabstop>findinfilesDirCombo</tabstop>
+  <tabstop>findinfilesBrowseButton</tabstop>
+  <tabstop>findinfilesSetdirfromdocButton</tabstop>
+  <tabstop>findinfilesRecursiveCheck</tabstop>
+  <tabstop>findinfilesInhiddendirCheck</tabstop>
+  <tabstop>findinfilesProject1Check</tabstop>
+  <tabstop>findinfilesProject2Check</tabstop>
+  <tabstop>findinfilesProject3Check</tabstop>
+  <tabstop>marklineCheck</tabstop>
+  <tabstop>purgeCheck</tabstop>
+  <tabstop>backwarddirection</tabstop>
+  <tabstop>wholeword</tabstop>
+  <tabstop>matchcase</tabstop>
+  <tabstop>wrap</tabstop>
+  <tabstop>normal</tabstop>
+  <tabstop>extended</tabstop>
+  <tabstop>regexp</tabstop>
+  <tabstop>redotmatchnl</tabstop>
+  <tabstop>inSelectionCheck</tabstop>
+  <tabstop>findprev</tabstop>
+  <tabstop>findnext</tabstop>
+  <tabstop>ok</tabstop>
+  <tabstop>n2ButtonsMode</tabstop>
+  <tabstop>countall</tabstop>
+  <tabstop>findallCurrentfile</tabstop>
+  <tabstop>findallOpenedfiles</tabstop>
+  <tabstop>replace</tabstop>
+  <tabstop>replaceandstop</tabstop>
+  <tabstop>replaceall</tabstop>
+  <tabstop>replaceOpenedfiles</tabstop>
+  <tabstop>confirmreplaceopendocs</tabstop>
+  <tabstop>findinfilesFindButton</tabstop>
+  <tabstop>findinfilesReplaceinfiles</tabstop>
+  <tabstop>findinfilesReplaceinprojects</tabstop>
+  <tabstop>markall</tabstop>
+  <tabstop>clearAll</tabstop>
+  <tabstop>copyMarkedText</tabstop>
+  <tabstop>cancel</tabstop>
+  <tabstop>transparentCheck</tabstop>
+  <tabstop>transparentLossfocusRadio</tabstop>
+  <tabstop>transparentAlwaysRadio</tabstop>
+  <tabstop>percentageSlider</tabstop>
+  <tabstop>resizeToggleButton</tabstop>
+ </tabstops>
  <buttongroups>
   <buttongroup name="radioGroup1" />
   <buttongroup name="radioGroup2" />

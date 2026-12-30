@@ -996,11 +996,23 @@ void ScintillaAccelerator::updateMenuItemByID(const ScintillaKeyMap& skm, int id
 		return;
 
 	QKeySequence keys;
-	for (size_t i = 0; i < skm.getSize() && keys.isEmpty(); ++i)
+	QStringList names;
+	for (size_t i = 0; i < skm.getSize(); ++i)
 	{
 		const KeyCombo combo = skm.getKeyComboByIndex(i);
-		keys = Shortcut(nullptr, combo._isCtrl, combo._isAlt, combo._isShift, combo._key).toKeySequence();
+		const QKeySequence key = Shortcut(nullptr, combo._isCtrl, combo._isAlt, combo._isShift, combo._key).toKeySequence();
+		if (key.isEmpty())
+			continue;
+		if (keys.isEmpty())
+			keys = key;
+		names.append(key.toString(QKeySequence::NativeText));
 	}
+
+	// Qt shows only the first key of an action, unless the text has its own after a tab
+	QString text = action->text().section(QLatin1Char('\t'), 0, 0);
+	if (names.size() > 1)
+		text += QLatin1Char('\t') + names.join(QStringLiteral(" / "));
+	action->setText(text);
 
 	// As in the original's menu text, this only shows the key. Scintilla handles it, in whichever editor has the focus,
 	// which includes those of the panels, while a shortcut of the window would always act on the document.

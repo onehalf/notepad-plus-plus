@@ -75,6 +75,13 @@
    </layout></item>
   </layout>
  </widget>
+ <tabstops>
+  <tabstop>fontCombo</tabstop>
+  <tabstop>fontsizeCombo</tabstop>
+  <tabstop>boldCheck</tabstop>
+  <tabstop>italicCheck</tabstop>
+  <tabstop>underlineCheck</tabstop>
+ </tabstops>
  <resources/>
  <connections/>
 </ui>
