@@ -396,6 +396,12 @@ void RunDlg::doDialog(bool isRTL)
 		Ui::RunDlg ui;
 		ui.setupUi(dialog);
 
+		// The dialog for the name and the shortcut asks its parent, which is this one, about conflicts
+		nppRegisterMessageTarget(dialog, [this](UINT message, WPARAM wParam, LPARAM lParam) -> LRESULT
+		{
+			return (message == NPPM_INTERNAL_FINDKEYCONFLICTS) ? ::SendMessage(_hParent, message, wParam, lParam) : 0;
+		});
+
 		QObject::connect(button(IDOK), &QAbstractButton::clicked, dialog, [this]() { onRun(); });
 		QObject::connect(button(IDCANCEL), &QAbstractButton::clicked, dialog, [this]() { display(false); });
 		QObject::connect(button(IDC_BUTTON_SAVE), &QAbstractButton::clicked, dialog, [this]() { onSave(); });

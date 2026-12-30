@@ -7329,6 +7329,28 @@ QT_WARNING_POP
 			IDOK, IDREPLACE, IDREPLACEALL, IDCANCEL, IDC_TRANSPARENT_CHECK, IDC_PERCENTAGE_SLIDER });
 	}
 
+	// The dialog for the shortcut of a new Run command says when the key is taken
+	void runCommandKeyConflict()
+	{
+		command(IDM_EXECUTE);
+		QWidget* run = visibleDialogWith(IDC_COMBO_RUN_PATH);
+		QVERIFY(run);
+		qobject_cast<QComboBox*>(nppFindControl(run, IDC_COMBO_RUN_PATH))->setEditText(QStringLiteral("xdg-open x"));
+		bool isShown = false;
+		whileModal([&isShown](QWidget* editor)
+		{
+			auto* keys = qobject_cast<QComboBox*>(nppFindControl(editor, IDC_KEY_COMBO));
+			const int index = keys->findText(QStringLiteral("O"));
+			keys->setCurrentIndex(index);
+			Q_EMIT keys->activated(index);
+			qobject_cast<QAbstractButton*>(nppFindControl(editor, IDC_CTRL_CHECK))->click();
+			isShown = nppFindControl(editor, IDC_CONFLICT_STATIC)->isVisible();
+			qobject_cast<QDialog*>(editor)->reject();
+		}, [&]() { qobject_cast<QAbstractButton*>(nppFindControl(run, IDC_BUTTON_SAVE))->click(); });
+		run->hide();
+		QVERIFY(isShown);
+	}
+
 	// The menu shows both keys of Undo and Redo
 	void menuShowsSecondKey()
 	{
