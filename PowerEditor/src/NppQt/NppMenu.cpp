@@ -14,6 +14,8 @@
 
 namespace
 {
+	constexpr char rightAlignedProperty[] = "nppRightAligned";
+
 	void appendEntries(QMenu* menu, const NppMenuEntry* entries, int count, HWND target)
 	{
 		for (int i = 0; i < count; ++i)
@@ -38,6 +40,8 @@ namespace
 					action->setCheckable((e.flags & NppMenuEntry::Checked) != 0);
 					action->setChecked((e.flags & NppMenuEntry::Checked) != 0);
 					action->setEnabled(!(e.flags & NppMenuEntry::Disabled));
+					if (e.flags & NppMenuEntry::RightAligned)
+						action->setProperty(rightAlignedProperty, true);
 					break;
 				}
 			}
@@ -220,8 +224,25 @@ void nppSyncMenuBar(QMenuBar* bar, HMENU menu)
 	if (!menu)
 		return;
 	const auto actions = menu->actions();
+	bool isAtRight = false;
 	for (QAction* action : actions)
+	{
+		if (!isAtRight && action->property(rightAlignedProperty).toBool())
+		{
+			// QMenuBar puts what follows a separator at the right end, when the style has SH_DrawMenuBarSeparator
+			const QString name = QStringLiteral("rightAlignedStart");
+			auto* separator = bar->findChild<QAction*>(name, Qt::FindDirectChildrenOnly);
+			if (!separator)
+			{
+				separator = new QAction(bar);
+				separator->setObjectName(name);
+				separator->setSeparator(true);
+			}
+			bar->addAction(separator);
+			isAtRight = true;
+		}
 		bar->addAction(action);
+	}
 }
 
 void nppSetMenuCommandIcon(HMENU menu, int cmdId, const QPixmap& icon)

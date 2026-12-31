@@ -9,6 +9,7 @@ struct NppMenuEntry
 	enum Kind { Item, Separator, Popup };
 	static constexpr unsigned Checked = 1u << 0;
 	static constexpr unsigned Disabled = 1u << 1;
+	static constexpr unsigned RightAligned = 1u << 2; // HELP in the .rc file: in a menu bar, this item and those after it are at the right end
 
 	Kind kind;
 	int id;

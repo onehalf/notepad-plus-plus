@@ -2450,7 +2450,9 @@ private slots:
 		// The Window menu lists the documents and switches to them, as does the list at the end of the menu bar
 		for (int menuIndex : { MENUINDEX_WINDOW, MENUINDEX_LIST })
 		{
-			QMenu* menu = mainWindow()->menuBar()->actions().at(menuIndex)->menu();
+			QList<QAction*> entries = mainWindow()->menuBar()->actions();
+			entries.removeIf([](const QAction* entry) { return entry->isSeparator(); }); // the one before the shortcuts at the right end
+			QMenu* menu = entries.at(menuIndex)->menu();
 			QVERIFY(menu);
 			Q_EMIT menu->aboutToShow();
 
@@ -5876,6 +5878,32 @@ QT_WARNING_POP
 	}
 
 	// The cursor tells what a drop would do: move, clone with Ctrl, nothing, or open a new window
+	// New, the list of documents and Close are at the right end of the menu bar, away from the menus
+	void shortcutsAtTheRightOfTheMenuBar()
+	{
+		QMenuBar* bar = mainWindow()->menuBar();
+		const QSize size = mainWindow()->size();
+		const auto restore = qScopeGuard([this, size]() { mainWindow()->resize(size); });
+		for (int width : { 1100, 1250 })
+		{
+			mainWindow()->resize(width, size.height());
+			QCoreApplication::processEvents();
+			QList<QAction*> entries = bar->actions();
+			entries.removeIf([](const QAction* entry) { return entry->isSeparator(); });
+			const qsizetype count = entries.size();
+			QVERIFY(count > 4);
+			QCOMPARE(entries.at(count - 3)->text(), QString(QChar(0xFF0B)));
+			QCOMPARE(entries.at(count - 2)->text(), QString(QChar(0x25BC)));
+			QCOMPARE(entries.at(count - 1)->text(), QString(QChar(0x2715)));
+
+			const auto rect = [bar, &entries](qsizetype i) { return bar->actionGeometry(entries.at(i)); };
+			QVERIFY(bar->width() - rect(count - 1).right() < 20);
+			QVERIFY(rect(count - 3).right() < rect(count - 2).left() && rect(count - 2).right() < rect(count - 1).left());
+			QVERIFY(rect(count - 1).left() - rect(count - 3).right() < 100);
+			QVERIFY(rect(count - 3).left() - rect(count - 4).right() > 100);
+		}
+	}
+
 	void cursorOfADraggedTab()
 	{
 		for (const char* name : { "cursorA.txt", "cursorB.txt" })

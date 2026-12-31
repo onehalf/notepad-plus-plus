@@ -233,6 +233,14 @@ namespace NppDarkMode
 				result.rwidth() += pixelMetric(PM_SmallIconSize, option, widget);
 			return result;
 		}
+
+		int styleHint(StyleHint hint, const QStyleOption* option, const QWidget* widget, QStyleHintReturn* returnData) const override
+		{
+			// Puts what follows the separator in the menu bar at the right end, see nppSyncMenuBar. Nothing is drawn for it.
+			if (hint == SH_DrawMenuBarSeparator)
+				return 1;
+			return QProxyStyle::styleHint(hint, option, widget, returnData);
+		}
 	};
 
 	// Breeze paints the menu bar and the tool bars from a KDE colour scheme and not from the palette. This is its way

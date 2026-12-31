@@ -1088,9 +1088,9 @@ static const NppMenuEntry menu_IDR_M30_MENU[] =
 	{NppMenuEntry::Popup, 0, L"&Plugins", menu_IDR_M30_MENU_11, 1, 0},
 	{NppMenuEntry::Popup, 0, L"&Window", menu_IDR_M30_MENU_12, 4, 0},
 	{NppMenuEntry::Popup, 0, L"&?", menu_IDR_M30_MENU_13, 12, 0},
-	{NppMenuEntry::Item, IDM_FILE_NEW, L"＋", nullptr, 0, 0},
+	{NppMenuEntry::Item, IDM_FILE_NEW, L"＋", nullptr, 0, NppMenuEntry::RightAligned},
 	{NppMenuEntry::Popup, 0, L"▼", menu_IDR_M30_MENU_15, 1, 0},
-	{NppMenuEntry::Item, IDM_FILE_CLOSE, L"✕", nullptr, 0, 0}
+	{NppMenuEntry::Item, IDM_FILE_CLOSE, L"✕", nullptr, 0, NppMenuEntry::RightAligned}
 };
 
 static const NppMenuEntry menu_IDR_SYSTRAYPOPUP_MENU_0[] =

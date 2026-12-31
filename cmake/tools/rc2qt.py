@@ -382,6 +382,8 @@ def emit_menu_items(items, name, out):
                 flags.append('NppMenuEntry::Checked')
             if 'GRAYED' in item['options'] or 'INACTIVE' in item['options']:
                 flags.append('NppMenuEntry::Disabled')
+            if 'HELP' in item['options']:
+                flags.append('NppMenuEntry::RightAligned')
             rows.append('{NppMenuEntry::Item, %s, %s, nullptr, 0, %s}' % (item['id'], wide(item['text']), ' | '.join(flags) or '0'))
     out.append('static const NppMenuEntry %s[] =\n{\n\t%s\n};\n' % (name, ',\n\t'.join(rows) if rows else '{NppMenuEntry::Separator, 0, L"", nullptr, 0, 0}'))
 
